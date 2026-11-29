@@ -24,11 +24,11 @@ Config.LastPlayableEra = 1
 -- Player shuru mein sirf Old Phone ke saath start karta hai, baaki sab khud kamata hai.
 ---------------------------------------------------------------------
 Config.Gear = {
-	{ Id = "Phone", Kind = "Camera", Name = "Old Phone", Emoji = "📱", Price = 0, Multiplier = 1, Era = 1 },
-	{ Id = "Tripod", Kind = "Accessory", Name = "Tripod", Emoji = "📐", Price = 80, Multiplier = 1.2, Era = 1 },
-	{ Id = "Webcam", Kind = "Camera", Name = "Webcam", Emoji = "📹", Price = 150, Multiplier = 1.6, Era = 1 },
-	{ Id = "RingLight", Kind = "Accessory", Name = "Ring Light", Emoji = "💡", Price = 300, Multiplier = 1.4, Era = 1 },
-	{ Id = "VlogCam", Kind = "Camera", Name = "Vlog Camera", Emoji = "📷", Price = 600, Multiplier = 2.5, Era = 1 },
+	{ Id = "Phone", Kind = "Camera", Name = "Old Phone", Emoji = "📱", Price = 0, Multiplier = 1, Era = 1, Description = "Everyone starts somewhere!" },
+	{ Id = "Tripod", Kind = "Accessory", Name = "Tripod", Emoji = "📐", Price = 80, Multiplier = 1.2, Era = 1, Description = "Steady shots, no more shaky videos!" },
+	{ Id = "Webcam", Kind = "Camera", Name = "Webcam", Emoji = "📹", Price = 150, Multiplier = 1.6, Era = 1, Description = "Crisper video, happier viewers!" },
+	{ Id = "RingLight", Kind = "Accessory", Name = "Ring Light", Emoji = "💡", Price = 300, Multiplier = 1.4, Era = 1, Description = "Pro lighting makes you GLOW!" },
+	{ Id = "VlogCam", Kind = "Camera", Name = "Vlog Camera", Emoji = "📷", Price = 600, Multiplier = 2.5, Era = 1, Description = "A real creator camera!" },
 }
 
 function Config.GetGear(id)
@@ -39,6 +39,73 @@ function Config.GetGear(id)
 	end
 	return nil
 end
+
+---------------------------------------------------------------------
+-- 💎 Robux items (Shop ka EXCLUSIVE tab)
+-- Id = 0 matlab abhi set nahi hua. Creator Hub pe Game Pass / Developer Product banao,
+-- uska ID yahan daalo. Price sirf dikhane ke liye hai: asli price Creator Hub wala hi lagega,
+-- isliye dono same rakhna.
+---------------------------------------------------------------------
+Config.GamePasses = {
+	{
+		Key = "DoubleViews",
+		Id = 0,
+		Name = "Double Views",
+		Emoji = "👀",
+		Badge = "x2",
+		Price = 99,
+		Description = "Every video gets 2x the views. Forever!",
+		Colors = { Color3.fromRGB(90, 180, 255), Color3.fromRGB(30, 100, 230) },
+	},
+	{
+		Key = "DoubleMoney",
+		Id = 0,
+		Name = "Double Money",
+		Emoji = "💵",
+		Badge = "x2",
+		Price = 105,
+		Description = "Earn 2x money from every video!",
+		Colors = { Color3.fromRGB(130, 230, 70), Color3.fromRGB(40, 160, 40) },
+	},
+	{
+		Key = "VIP",
+		Id = 0,
+		Name = "VIP Creator",
+		Emoji = "👑",
+		Price = 199,
+		Description = "+50% subscribers from every video!",
+		Colors = { Color3.fromRGB(255, 215, 70), Color3.fromRGB(235, 140, 20) },
+	},
+}
+
+Config.Products = {
+	{
+		Key = "ViralBoost",
+		Id = 0,
+		Name = "Viral Boost",
+		Emoji = "🚀",
+		Price = 49,
+		Description = "Your next video goes VIRAL! (5x views)",
+		Colors = { Color3.fromRGB(200, 110, 255), Color3.fromRGB(120, 40, 220) },
+	},
+	{
+		Key = "CashPack",
+		Id = 0,
+		Name = "Cash Pack",
+		Emoji = "💰",
+		Price = 25,
+		Amount = 1000,
+		Description = "Get $1,000 instantly!",
+		Colors = { Color3.fromRGB(255, 150, 80), Color3.fromRGB(230, 80, 40) },
+	},
+}
+
+-- Game pass ke effects
+Config.PassEffects = {
+	DoubleViews = 2, -- views x2
+	DoubleMoney = 2, -- money x2
+	VIP = 1.5, -- subscribers x1.5
+}
 
 -- Camera ka model (haath mein aur desk pe) kaisa dikhega
 Config.CameraModels = {

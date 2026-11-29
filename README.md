@@ -25,11 +25,21 @@ Poora game plan: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
 | `src/server/PlayerData.lua` | ServerScriptService → Folder **Server** → **PlayerData** | ModuleScript |
 | `src/server/MapBuilder.lua` | ServerScriptService → Folder **Server** → **MapBuilder** | ModuleScript |
 | `src/server/VideoService.lua` | ServerScriptService → Folder **Server** → **VideoService** | ModuleScript |
+| `src/server/StoreService.lua` | ServerScriptService → Folder **Server** → **StoreService** | ModuleScript |
 | `src/server/Main.server.lua` | ServerScriptService → Folder **Server** → **Main** | Script |
 | `src/client/IntroUI.client.lua` | StarterPlayer → StarterPlayerScripts → **IntroUI** | LocalScript |
 | `src/client/GameUI.client.lua` | StarterPlayer → StarterPlayerScripts → **GameUI** | LocalScript |
 
 **Type yaad rakhne ka rule:** sirf `.lua` = ModuleScript, `.server.lua` = Script, `.client.lua` = LocalScript
+
+## 💎 Robux items set karna
+Shop ke **EXCLUSIVE** tab ke items (Double Views, Double Money, VIP Creator, Viral Boost, Cash Pack) tab kaam karenge jab:
+1. Game publish ho chuka ho
+2. Creator Hub → apna game → **Monetization → Passes** mein 3 Game Passes banao (Double Views, Double Money, VIP Creator)
+3. **Monetization → Developer Products** mein 2 products banao (Viral Boost, Cash Pack)
+4. Har ek ka **ID** copy karke `src/shared/Config.lua` mein `Id = 0` ki jagah daalo, aur `Price` bhi wahi rakho jo Creator Hub pe set kiya
+
+Jab tak `Id = 0` hai, button dabane pe "Not set up yet" aayega.
 
 ## ⚙️ Game balance
 Saare numbers (views, prices, eras, video titles) `src/shared/Config.lua` mein hain. Game easy/hard karna ho to wahi badlo.

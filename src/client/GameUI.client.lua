@@ -5,7 +5,7 @@
 --   • Tutorial task box + marker, SHOP button, RECORD button
 --   • Recording mini-game
 --   • Computer: boot → desktop → ViewTube Studio → upload → publish
---   • Gear Shop
+--   • Shop: 💵 Gear (in-game paise) + 💎 Exclusive (Robux)
 --   • Room mein player ka apna gear (desk camera, tripod, ring light)
 --   • PC se udte hue +views / +subs / +money
 
@@ -64,9 +64,9 @@ local THEME = {
 }
 
 local STAT_COLORS = {
-	Subscribers = Color3.fromRGB(255, 80, 100),
-	Money = Color3.fromRGB(60, 220, 120),
-	Views = Color3.fromRGB(90, 180, 255),
+	Subscribers = Color3.fromRGB(255, 90, 120),
+	Money = Color3.fromRGB(110, 235, 60),
+	Views = Color3.fromRGB(80, 190, 255),
 }
 
 local TOAST_COLORS = {
@@ -274,57 +274,65 @@ local barText = label({
 })
 
 ---------------------------------------------------------------------
--- Top-right: Stats (ek ke neeche ek)
+-- Top-right: Stats (ek ke neeche ek) — bada icon + mota outlined number
 ---------------------------------------------------------------------
+
+-- Text pe mota kaala outline (cartoon style)
+local function outlined(textLabel, thickness)
+	create("UIStroke", {
+		Color = Color3.fromRGB(15, 15, 20),
+		Thickness = thickness or 2.5,
+		LineJoinMode = Enum.LineJoinMode.Round,
+		Parent = textLabel,
+	})
+	return textLabel
+end
 
 local statsColumn = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -12, 0, 8),
-	Size = UDim2.fromOffset(210, 3 * 54 + 2 * 8),
+	Position = UDim2.new(1, -16, 0, 6),
+	Size = UDim2.fromOffset(230, 3 * 52 + 2 * 2),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, {
-	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	create("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
 }))
 
 local statWidgets = {}
-local function statCard(order, field, emoji, caption)
-	local card = panel({ LayoutOrder = order, Size = UDim2.fromOffset(210, 54), Parent = statsColumn })
-	create("Frame", {
-		Size = UDim2.new(0, 5, 1, -16),
-		Position = UDim2.fromOffset(8, 8),
-		BackgroundColor3 = STAT_COLORS[field],
-		Parent = card,
-	}, { corner(3) })
-	label({ Text = emoji, Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(18, 8), MaxTextSize = 30, Parent = card })
+local function statRow(order, field, emoji)
+	local row = create("Frame", {
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(230, 52),
+		BackgroundTransparency = 1,
+		Parent = statsColumn,
+	})
 	label({
-		Text = caption,
-		TextColor3 = THEME.Muted,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -70, 0, 14),
-		Position = UDim2.fromOffset(62, 8),
-		MaxTextSize = 12,
-		Parent = card,
+		Text = emoji,
+		Rotation = -10,
+		Size = UDim2.fromOffset(52, 52),
+		MaxTextSize = 44,
+		Parent = row,
 	})
-	local value = label({
+	local value = outlined(label({
 		Font = THEME.TitleFont,
+		TextColor3 = STAT_COLORS[field],
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -70, 0, 26),
-		Position = UDim2.fromOffset(62, 22),
-		MaxTextSize = 24,
-		Parent = card,
-	})
-	local scale = create("UIScale", { Parent = card })
+		Size = UDim2.new(1, -62, 1, -6),
+		Position = UDim2.fromOffset(60, 3),
+		MaxTextSize = 40,
+		Parent = row,
+	}), 3)
+	local scale = create("UIScale", { Parent = row })
 	statWidgets[field] = { Value = value, Scale = scale }
 end
-statCard(1, "Subscribers", "👥", "SUBSCRIBERS")
-statCard(2, "Money", "💰", "MONEY")
-statCard(3, "Views", "👀", "TOTAL VIEWS")
+statRow(1, "Subscribers", "👥")
+statRow(2, "Money", "💵")
+statRow(3, "Views", "👀")
 
 local function pulseStat(field)
 	local widget = statWidgets[field]
-	widget.Scale.Scale = 1.08
-	tween(widget.Scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+	widget.Scale.Scale = 1.15
+	tween(widget.Scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
 ---------------------------------------------------------------------
@@ -1317,93 +1325,283 @@ R.OpenComputer.OnClientEvent:Connect(function()
 end)
 
 ---------------------------------------------------------------------
--- Gear Shop
+-- SHOP: 2 tabs — 💵 GEAR (in-game paise) aur 💎 EXCLUSIVE (Robux)
+-- Bade rang-birange cards, mota outline wala text, hara price button
 ---------------------------------------------------------------------
 
-local shopModal = newModal(540, 120 + #Config.Gear * 70)
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local GEAR_COLORS = {
+	Phone = { Color3.fromRGB(150, 160, 175), Color3.fromRGB(95, 105, 120) },
+	Tripod = { Color3.fromRGB(70, 210, 200), Color3.fromRGB(20, 140, 150) },
+	Webcam = { Color3.fromRGB(80, 170, 255), Color3.fromRGB(30, 100, 220) },
+	RingLight = { Color3.fromRGB(255, 220, 80), Color3.fromRGB(240, 150, 20) },
+	VlogCam = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(120, 50, 220) },
+}
+local BUY_GREEN = Color3.fromRGB(70, 210, 70)
+local CARD_DISABLED = Color3.fromRGB(140, 140, 150)
+
+local shopModal = newModal(680, 520, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
+shopModal:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(20, 20, 30)
+shopModal:FindFirstChildOfClass("UIStroke").Thickness = 4
 closeButton(shopModal)
-label({
-	Text = "🛒 GEAR SHOP",
+
+-- Bada title (box ke upar se bahar nikla hua)
+local shopTitle = outlined(label({
+	Text = "🛒 Creator Shop!",
 	Font = THEME.TitleFont,
-	Size = UDim2.new(1, -100, 0, 40),
-	Position = UDim2.fromOffset(50, 14),
-	MaxTextSize = 32,
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	Size = UDim2.fromOffset(460, 70),
+	Position = UDim2.new(0.5, -230, 0, -44),
+	MaxTextSize = 56,
+	ZIndex = 8,
 	Parent = shopModal,
-})
-local shopStatus = label({
-	Font = THEME.TitleFont,
-	Size = UDim2.new(1, -40, 0, 24),
-	Position = UDim2.new(0, 20, 1, -40),
-	MaxTextSize = 18,
-	Parent = shopModal,
+}), 4)
+create("UIGradient", {
+	Color = ColorSequence.new(Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 150, 20)),
+	Rotation = 90,
+	Parent = shopTitle,
 })
 
-local shopRows = {}
-for index, gear in Config.Gear do
-	local row = create("Frame", {
-		Size = UDim2.new(1, -40, 0, 60),
-		Position = UDim2.fromOffset(20, 64 + (index - 1) * 70),
-		BackgroundColor3 = THEME.PanelLight,
+local shopStatus = outlined(label({
+	Font = THEME.TitleFont,
+	Size = UDim2.new(1, -40, 0, 26),
+	Position = UDim2.new(0, 20, 1, -36),
+	MaxTextSize = 20,
+	Parent = shopModal,
+}), 2)
+
+local function setShopStatus(text, good)
+	shopStatus.TextColor3 = good and Color3.fromRGB(120, 240, 120) or Color3.fromRGB(255, 110, 110)
+	shopStatus.Text = text
+end
+
+-- Tabs
+local tabs = {}
+local function scrollArea()
+	return create("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -146),
+		Position = UDim2.fromOffset(12, 96),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Color3.fromRGB(120, 120, 130),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Visible = false,
 		Parent = shopModal,
-	}, { corner(12) })
-	label({ Text = gear.Emoji, Size = UDim2.fromOffset(50, 50), Position = UDim2.fromOffset(6, 5), MaxTextSize = 36, Parent = row })
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 12),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+		create("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
+	})
+end
+local gearScroll = scrollArea()
+local exclusiveScroll = scrollArea()
+
+local function selectTab(name)
+	gearScroll.Visible = name == "Gear"
+	exclusiveScroll.Visible = name == "Exclusive"
+	for tabName, tabButton in tabs do
+		local active = tabName == name
+		tabButton.BackgroundColor3 = active and (tabName == "Gear" and BUY_GREEN or Color3.fromRGB(80, 150, 255))
+			or Color3.fromRGB(200, 200, 210)
+	end
+end
+
+local function tabButton(name, text, x)
+	local tab = button({
+		Text = text,
+		Size = UDim2.fromOffset(190, 42),
+		Position = UDim2.new(0.5, x, 0, 42),
+		MaxTextSize = 22,
+		Parent = shopModal,
+	}, function()
+		selectTab(name)
+	end)
+	create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = tab })
+	tab.TextStrokeTransparency = 0
+	tabs[name] = tab
+end
+tabButton("Gear", "💵 GEAR", -196)
+tabButton("Exclusive", "💎 EXCLUSIVE", 6)
+
+-- Ek bada card
+local function shopCard(parent, order, opts, onClick)
+	local cardFrame = create("Frame", {
+		LayoutOrder = order,
+		Size = UDim2.new(1, -16, 0, 126),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Parent = parent,
+	}, {
+		corner(18),
+		create("UIGradient", { Color = ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = 90 }),
+		create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+	})
 	label({
-		Text = gear.Name,
+		Text = opts.Emoji,
+		Rotation = -8,
+		Size = UDim2.fromOffset(104, 104),
+		Position = UDim2.fromOffset(12, 11),
+		MaxTextSize = 84,
+		Parent = cardFrame,
+	})
+	if opts.Badge then
+		outlined(label({
+			Text = opts.Badge,
+			Font = THEME.TitleFont,
+			Rotation = -12,
+			Size = UDim2.fromOffset(56, 40),
+			Position = UDim2.fromOffset(78, 78),
+			MaxTextSize = 34,
+			Parent = cardFrame,
+		}), 3)
+	end
+	outlined(label({
+		Text = opts.Title,
 		Font = THEME.TitleFont,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -230, 0, 26),
-		Position = UDim2.fromOffset(62, 6),
-		MaxTextSize = 22,
-		Parent = row,
-	})
-	label({
-		Text = Config.GearBonusText(gear),
-		TextColor3 = THEME.Muted,
+		Size = UDim2.new(1, -310, 0, 40),
+		Position = UDim2.fromOffset(128, 10),
+		MaxTextSize = 34,
+		Parent = cardFrame,
+	}), 3)
+	local description = outlined(label({
+		Text = opts.Description,
+		Font = THEME.TitleFont,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -230, 0, 20),
-		Position = UDim2.fromOffset(62, 34),
-		MaxTextSize = 16,
-		Parent = row,
-	})
-	shopRows[gear.Id] = button({
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Size = UDim2.new(1, -310, 0, 62),
+		Position = UDim2.fromOffset(128, 54),
+		MaxTextSize = 19,
+		Parent = cardFrame,
+	}), 2)
+	local action = button({
 		Text = "",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromOffset(150, 42),
-		Position = UDim2.new(1, -10, 0.5, 0),
-		MaxTextSize = 20,
-		Parent = row,
+		Size = UDim2.fromOffset(160, 60),
+		Position = UDim2.new(1, -16, 0.5, 0),
+		Color = BUY_GREEN,
+		MaxTextSize = 30,
+		Radius = 12,
+		Parent = cardFrame,
+	}, onClick)
+	action.TextStrokeTransparency = 0
+	create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = action })
+	return action, description
+end
+
+-- 💵 GEAR tab
+local gearButtons = {}
+for index, gear in Config.Gear do
+	gearButtons[gear.Id] = shopCard(gearScroll, index, {
+		Emoji = gear.Emoji,
+		Title = gear.Name,
+		Description = (gear.Description or "") .. "\n" .. Config.GearBonusText(gear),
+		Colors = GEAR_COLORS[gear.Id] or { Color3.fromRGB(120, 200, 255), Color3.fromRGB(60, 120, 220) },
 	}, function()
 		local remote = player:GetAttribute("Owns_" .. gear.Id) and R.EquipGear or R.BuyGear
 		local ok, success, message = pcall(function()
 			return remote:InvokeServer(gear.Id)
 		end)
 		if ok then
-			shopStatus.TextColor3 = success and THEME.Good or THEME.Accent
-			shopStatus.Text = tostring(message or "")
+			setShopStatus(tostring(message or ""), success)
 		end
 	end)
+end
+
+-- 💎 EXCLUSIVE tab (Robux)
+local function promptRobux(item, isPass)
+	if not item.Id or item.Id == 0 then
+		setShopStatus("⚙️ Not set up yet! Add the ID in Config.lua", false)
+		return
+	end
+	local ok = pcall(function()
+		if isPass then
+			MarketplaceService:PromptGamePassPurchase(player, item.Id)
+		else
+			MarketplaceService:PromptProductPurchase(player, item.Id)
+		end
+	end)
+	if not ok then
+		setShopStatus("⚠️ Couldn't open the purchase window", false)
+	end
+end
+
+local passButtons = {}
+local order = 0
+for _, pass in Config.GamePasses do
+	order += 1
+	passButtons[pass.Key] = shopCard(exclusiveScroll, order, {
+		Emoji = pass.Emoji,
+		Badge = pass.Badge,
+		Title = pass.Name,
+		Description = pass.Description,
+		Colors = pass.Colors,
+	}, function()
+		if not player:GetAttribute("Pass_" .. pass.Key) then
+			promptRobux(pass, true)
+		end
+	end)
+end
+local productButtons = {}
+for _, product in Config.Products do
+	order += 1
+	local action, description = shopCard(exclusiveScroll, order, {
+		Emoji = product.Emoji,
+		Badge = product.Badge,
+		Title = product.Name,
+		Description = product.Description,
+		Colors = product.Colors,
+	}, function()
+		promptRobux(product, false)
+	end)
+	productButtons[product.Key] = { Button = action, Description = description, Product = product }
 end
 
 local function refreshShop()
 	local money = player:GetAttribute("Money") or 0
 	for _, gear in Config.Gear do
-		local action = shopRows[gear.Id]
+		local action = gearButtons[gear.Id]
 		if gear.Kind == "Accessory" and player:GetAttribute("Owns_" .. gear.Id) then
 			action.Text = "✅ OWNED"
-			action.BackgroundColor3 = THEME.Disabled
+			action.BackgroundColor3 = CARD_DISABLED
 			action:SetAttribute("Disabled", true)
 		elseif player:GetAttribute("Camera") == gear.Id then
 			action.Text = "✅ EQUIPPED"
-			action.BackgroundColor3 = THEME.Disabled
+			action.BackgroundColor3 = CARD_DISABLED
 			action:SetAttribute("Disabled", true)
 		elseif player:GetAttribute("Owns_" .. gear.Id) then
 			action.Text = "EQUIP"
-			action.BackgroundColor3 = THEME.PanelLight
+			action.BackgroundColor3 = Color3.fromRGB(80, 150, 255)
 			action:SetAttribute("Disabled", false)
 		else
-			action.Text = "BUY $" .. fmt(gear.Price)
-			action.BackgroundColor3 = money >= gear.Price and THEME.Good or THEME.Disabled
+			action.Text = "$" .. fmt(gear.Price)
+			action.BackgroundColor3 = money >= gear.Price and BUY_GREEN or Color3.fromRGB(230, 90, 90)
 			action:SetAttribute("Disabled", false)
+		end
+	end
+	for _, pass in Config.GamePasses do
+		local action = passButtons[pass.Key]
+		if player:GetAttribute("Pass_" .. pass.Key) then
+			action.Text = "✅ OWNED"
+			action.BackgroundColor3 = CARD_DISABLED
+			action:SetAttribute("Disabled", true)
+		else
+			action.Text = "R$ " .. pass.Price
+			action.BackgroundColor3 = BUY_GREEN
+			action:SetAttribute("Disabled", false)
+		end
+	end
+	for _, entry in productButtons do
+		entry.Button.Text = "R$ " .. entry.Product.Price
+		if entry.Product.Key == "ViralBoost" then
+			local boosts = player:GetAttribute("ViralBoosts") or 0
+			entry.Description.Text = entry.Product.Description .. (boosts > 0 and ("\n🚀 You have " .. boosts .. " ready!") or "")
 		end
 	end
 end
@@ -1415,32 +1613,54 @@ local function openShop()
 	end
 	shopStatus.Text = ""
 	refreshShop()
+	selectTab("Gear")
 	showModal(shopModal)
 	R.ShopOpened:FireServer()
 end
 
--- 🛒 SHOP button (task box ke upar)
+-- 🛒 SHOP button (task box ke upar): chaukor icon + neeche naam
 local shopButtonHolder = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 12, 0.55, -76),
-	Size = UDim2.fromOffset(140, 48),
+	Position = UDim2.new(0, 14, 0.55, -104),
+	Size = UDim2.fromOffset(80, 96),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }))
-local shopButton = button({
-	Text = "🛒 SHOP",
-	Size = UDim2.fromScale(1, 1),
-	Color = THEME.Good,
-	MaxTextSize = 26,
+local shopGlow = create("Frame", {
+	Size = UDim2.fromOffset(80, 80),
+	BackgroundTransparency = 1,
 	Parent = shopButtonHolder,
-}, openShop)
+}, { corner(20) })
 local shopButtonStroke = create("UIStroke", {
 	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	Color = THEME.Gold,
-	Thickness = 4,
+	Thickness = 5,
 	Transparency = 1,
+	Parent = shopGlow,
+})
+local shopButton = button({
+	Text = "🛒",
+	Size = UDim2.fromOffset(72, 72),
+	Position = UDim2.fromOffset(4, 4),
+	Color = Color3.fromRGB(255, 255, 255),
+	MaxTextSize = 48,
+	Radius = 18,
+	Parent = shopButtonHolder,
+}, openShop)
+create("UIGradient", {
+	Color = ColorSequence.new(Color3.fromRGB(255, 90, 90), Color3.fromRGB(200, 20, 40)),
+	Rotation = 90,
 	Parent = shopButton,
 })
+create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = shopButton })
+outlined(label({
+	Text = "SHOP",
+	Font = THEME.TitleFont,
+	Size = UDim2.fromOffset(80, 22),
+	Position = UDim2.fromOffset(0, 76),
+	MaxTextSize = 20,
+	Parent = shopButtonHolder,
+}), 2.5)
 local shopPulse = TweenService:Create(
 	shopButtonStroke,
 	TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),

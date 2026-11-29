@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Characters = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Characters"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local StoreService = require(script.Parent:WaitForChild("StoreService"))
 local VideoService = require(script.Parent:WaitForChild("VideoService"))
 
 -- Remotes: client aur server ke beech baat karne ke liye
@@ -40,6 +41,7 @@ folder.Parent = ReplicatedStorage
 
 PlayerData.Start()
 local stations = MapBuilder.Build()
+StoreService.Start(remotes)
 VideoService.Start(remotes, stations)
 
 -- Client poochta hai: "mera data kya hai?" (returning player ko intro skip karwane ke liye)

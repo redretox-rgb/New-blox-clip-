@@ -20,6 +20,8 @@ local DEFAULT_DATA = {
 	OwnedGear = { Phone = true },
 	VideosPosted = 0,
 	RecentVideos = {}, -- last 5 videos { Title, Views }
+	ViralBoosts = 0, -- kharide hue Viral Boosts (agla video viral)
+	Purchases = {}, -- Robux purchase IDs (ek purchase do baar na mile)
 }
 
 -- Ye values leaderboard (Tab key wali list) mein dikhengi
@@ -35,6 +37,7 @@ local ATTRIBUTES = {
 	TutorialStep = true,
 	Camera = true,
 	VideosPosted = true,
+	ViralBoosts = true,
 }
 
 local PlayerData = {}

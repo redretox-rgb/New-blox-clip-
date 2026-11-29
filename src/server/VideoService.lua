@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local StoreService = require(script.Parent:WaitForChild("StoreService"))
 
 local VideoService = {}
 
@@ -316,7 +317,14 @@ local function publishVideo(player, option, quality)
 	if data.VideosPosted == 0 then
 		views *= v.FirstVideoBonus
 	end
+	if StoreService.Has(player, "DoubleViews") then
+		views *= Config.PassEffects.DoubleViews
+	end
 	local viral = rng:NextNumber() < v.ViralChance
+	if (data.ViralBoosts or 0) > 0 then
+		viral = true -- kharida hua Viral Boost use karo
+		PlayerData.Increment(player, "ViralBoosts", -1)
+	end
 	if viral then
 		views *= v.ViralMultiplier
 	end
@@ -324,6 +332,12 @@ local function publishVideo(player, option, quality)
 	views = math.max(1, math.floor(views))
 	local subs = math.max(1, math.floor(views * v.SubsPerView + 0.5))
 	local money = math.max(1, math.floor(views * v.MoneyPerView))
+	if StoreService.Has(player, "VIP") then
+		subs = math.floor(subs * Config.PassEffects.VIP + 0.5)
+	end
+	if StoreService.Has(player, "DoubleMoney") then
+		money *= Config.PassEffects.DoubleMoney
+	end
 
 	PlayerData.Increment(player, "VideosPosted", 1)
 	data.RecentVideos = data.RecentVideos or {}
