@@ -1,6 +1,7 @@
 -- PlayerData (ModuleScript)
 -- Player ka data load/save karta hai (DataStore) aur leaderstats banata hai.
--- Doosre server scripts isko use karenge, jaise:
+-- Data ki values player "attributes" mein bhi copy hoti hain, taaki client (UI) unhe padh sake.
+-- Doosre server scripts isko use karte hain, jaise:
 --   PlayerData.Increment(player, "Money", 100)
 
 local Players = game:GetService("Players")
@@ -14,11 +15,26 @@ local DEFAULT_DATA = {
 	Subscribers = 0,
 	Views = 0,
 	Era = 1,
-	TutorialDone = false,
+	TutorialStep = 1, -- 1-4 = tutorial chal raha hai, 5 = khatam
+	Camera = "Phone", -- equipped camera
+	OwnedGear = { Phone = true },
+	VideosPosted = 0,
 }
 
 -- Ye values leaderboard (Tab key wali list) mein dikhengi
 local LEADERSTATS = { "Subscribers", "Money" }
+
+-- Ye values client ko attributes ke through dikhengi
+local ATTRIBUTES = {
+	Character = true,
+	Money = true,
+	Subscribers = true,
+	Views = true,
+	Era = true,
+	TutorialStep = true,
+	Camera = true,
+	VideosPosted = true,
+}
 
 local PlayerData = {}
 
@@ -37,12 +53,23 @@ do
 	end
 end
 
+local function deepCopy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepCopy(inner)
+	end
+	return copy
+end
+
 local function keyFor(player)
 	return "player_" .. player.UserId
 end
 
 local function loadData(player)
-	local data = table.clone(DEFAULT_DATA)
+	local data = deepCopy(DEFAULT_DATA)
 	if not store then
 		return data, false
 	end
@@ -100,11 +127,16 @@ local function createLeaderstats(player, data)
 	folder.Parent = player
 end
 
-local function refreshLeaderstat(player, field)
+-- Field badla to leaderstats aur attribute dono update karo
+local function publish(player, field)
+	local value = sessions[player][field]
+	if ATTRIBUTES[field] then
+		player:SetAttribute(field, value)
+	end
 	local folder = player:FindFirstChild("leaderstats")
-	local value = folder and folder:FindFirstChild(field)
-	if value then
-		value.Value = sessions[player][field] or 0
+	local stat = folder and folder:FindFirstChild(field)
+	if stat then
+		stat.Value = value or 0
 	end
 end
 
@@ -116,8 +148,11 @@ local function onPlayerAdded(player)
 	sessions[player] = data
 	canSave[player] = ok
 	createLeaderstats(player, data)
-	if data.Character then
-		player:SetAttribute("Character", data.Character)
+	for field in ATTRIBUTES do
+		player:SetAttribute(field, data[field])
+	end
+	for gearId in data.OwnedGear do
+		player:SetAttribute("Owns_" .. gearId, true)
 	end
 end
 
@@ -147,10 +182,7 @@ function PlayerData.Set(player, field, value)
 		return
 	end
 	data[field] = value
-	if field == "Character" then
-		player:SetAttribute("Character", value)
-	end
-	refreshLeaderstat(player, field)
+	publish(player, field)
 end
 
 function PlayerData.Increment(player, field, amount)
@@ -159,8 +191,17 @@ function PlayerData.Increment(player, field, amount)
 		return
 	end
 	data[field] = (data[field] or 0) + amount
-	refreshLeaderstat(player, field)
+	publish(player, field)
 	return data[field]
+end
+
+function PlayerData.GiveGear(player, gearId)
+	local data = sessions[player]
+	if not data then
+		return
+	end
+	data.OwnedGear[gearId] = true
+	player:SetAttribute("Owns_" .. gearId, true)
 end
 
 function PlayerData.Start()

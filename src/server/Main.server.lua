@@ -1,29 +1,46 @@
 -- Main (Script)
--- Server ka starting point: data system chalu karta hai aur Remotes banata hai.
+-- Server ka starting point: Remotes banata hai, data system, map aur video system chalu karta hai.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Characters"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local VideoService = require(script.Parent:WaitForChild("VideoService"))
 
 -- Remotes: client aur server ke beech baat karne ke liye
-local remotes = Instance.new("Folder")
-remotes.Name = "Remotes"
+local folder = Instance.new("Folder")
+folder.Name = "Remotes"
 
-local getProfile = Instance.new("RemoteFunction")
-getProfile.Name = "GetProfile"
-getProfile.Parent = remotes
+local function remote(className, name)
+	local r = Instance.new(className)
+	r.Name = name
+	r.Parent = folder
+	return r
+end
 
-local chooseCharacter = Instance.new("RemoteFunction")
-chooseCharacter.Name = "ChooseCharacter"
-chooseCharacter.Parent = remotes
+local remotes = {
+	GetProfile = remote("RemoteFunction", "GetProfile"),
+	ChooseCharacter = remote("RemoteFunction", "ChooseCharacter"),
+	Notify = remote("RemoteEvent", "Notify"),
+	StartRecording = remote("RemoteEvent", "StartRecording"),
+	SubmitRecording = remote("RemoteFunction", "SubmitRecording"),
+	OpenEditor = remote("RemoteEvent", "OpenEditor"),
+	UploadVideo = remote("RemoteFunction", "UploadVideo"),
+	VideoProgress = remote("RemoteEvent", "VideoProgress"),
+	OpenShop = remote("RemoteEvent", "OpenShop"),
+	BuyGear = remote("RemoteFunction", "BuyGear"),
+	EquipGear = remote("RemoteFunction", "EquipGear"),
+}
 
-remotes.Parent = ReplicatedStorage
+folder.Parent = ReplicatedStorage
 
 PlayerData.Start()
+local stations = MapBuilder.Build()
+VideoService.Start(remotes, stations)
 
 -- Client poochta hai: "mera data kya hai?" (returning player ko intro skip karwane ke liye)
-getProfile.OnServerInvoke = function(player)
+remotes.GetProfile.OnServerInvoke = function(player)
 	local data = PlayerData.WaitFor(player)
 	if not data then
 		return nil
@@ -33,7 +50,7 @@ end
 
 -- Client bolta hai: "maine ye creator choose kiya"
 -- Server khud check karta hai ki choice valid hai (client pe kabhi bharosa mat karo)
-chooseCharacter.OnServerInvoke = function(player, characterId)
+remotes.ChooseCharacter.OnServerInvoke = function(player, characterId)
 	if type(characterId) ~= "string" then
 		return false, "Invalid choice"
 	end

@@ -5,21 +5,34 @@ Ek chhote kamre se shuru karo, apni creator lifestyle chuno, aur duniya ke sabse
 Poora game plan: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
 
 ## ✅ Abhi tak kya bana hai
-- 🎬 Welcome Screen
-- 📖 3 Tutorial Slides (Skip ke saath)
-- 🎭 Character Select (6 creators, abhi sirf **Captain Giveaway** playable)
-- 🎲 Quick Start button
-- 💾 Save system (Money, Subscribers, Views, Era, Character) + leaderboard
-- 👋 Returning player ko intro skip, "Welcome back" message
+- 🎬 Welcome Screen + 3 Tutorial Slides + Character Select (6 creators, abhi sirf **Captain Giveaway** playable)
+- 💾 Save system + leaderboard
+- 🛏️ **Era 1: Bedroom Days**
+  - Bedroom map (code se banta hai): bed, desk, PC, camera + ring light, gear shelf, subscriber counter
+  - 🎥 Recording mini-game (green zone mein SHOOT)
+  - ✂️ Edit & Upload (3 titles mein se chuno, achha title = zyada views)
+  - 👀 Views/subs/money dheere-dheere aate hain, 4% chance video VIRAL 🚀
+  - 🛒 Gear Shop: Old Phone → Webcam → Vlog Camera
+  - 📌 4-step tutorial with chamakta arrow, phir 🎯 Next Goal
+  - 📊 HUD: Era progress bar (1K subs = Era 1 complete), money, subs, views
 
 ## 📁 Files kahan jaati hain
 
 | Repo file | Roblox Studio mein kahan | Type |
 |---|---|---|
 | `src/shared/Characters.lua` | ReplicatedStorage → Folder **Shared** → **Characters** | ModuleScript |
+| `src/shared/Config.lua` | ReplicatedStorage → Folder **Shared** → **Config** | ModuleScript |
 | `src/server/PlayerData.lua` | ServerScriptService → Folder **Server** → **PlayerData** | ModuleScript |
+| `src/server/MapBuilder.lua` | ServerScriptService → Folder **Server** → **MapBuilder** | ModuleScript |
+| `src/server/VideoService.lua` | ServerScriptService → Folder **Server** → **VideoService** | ModuleScript |
 | `src/server/Main.server.lua` | ServerScriptService → Folder **Server** → **Main** | Script |
 | `src/client/IntroUI.client.lua` | StarterPlayer → StarterPlayerScripts → **IntroUI** | LocalScript |
+| `src/client/GameUI.client.lua` | StarterPlayer → StarterPlayerScripts → **GameUI** | LocalScript |
+
+**Type yaad rakhne ka rule:** sirf `.lua` = ModuleScript, `.server.lua` = Script, `.client.lua` = LocalScript
+
+## ⚙️ Game balance
+Saare numbers (views, prices, eras, video titles) `src/shared/Config.lua` mein hain. Game easy/hard karna ho to wahi badlo.
 
 ## 🛠️ Studio mein kaise lagayein
 

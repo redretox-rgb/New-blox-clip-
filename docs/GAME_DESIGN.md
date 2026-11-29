@@ -157,7 +157,7 @@ Progress har time auto-save hoga. Har session mein kuch naya unlock ho.
 
 | Phase | Content |
 |---|---|
-| **MVP** | Welcome + slides + character select ✅, save system ✅, Captain Giveaway Era 1, 1 shehar, NPC giveaways, Last to Leave the Circle, video upload → views → money, basic shop |
+| **MVP** | Welcome + slides + character select ✅, save system ✅, Era 1 bedroom: record → edit → upload → views/money ✅, gear shop ✅, tutorial ✅ · Baaki: 1 shehar, NPC giveaways, Last to Leave the Circle |
 | Update 1 | Set Builder + 2 challenges + Brainrot tier 6-7 |
 | Update 2 | Hype Lord character |
 | Update 3+ | Baaki characters, trading, eras 3-5 |
