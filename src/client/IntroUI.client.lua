@@ -191,6 +191,11 @@ local background = create("Frame", {
 		Color = ColorSequence.new(Color3.fromRGB(40, 10, 60), Color3.fromRGB(10, 20, 50)),
 		Rotation = 45,
 	}),
+	-- Upar Roblox ke buttons (menu, chat) ke liye jagah chhodo
+	create("UIPadding", {
+		PaddingTop = UDim.new(0, 64),
+		PaddingBottom = UDim.new(0, 12),
+	}),
 })
 
 -- Har screen ek CanvasGroup hai, taaki fade in/out kar sakein
