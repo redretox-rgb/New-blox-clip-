@@ -44,10 +44,10 @@
 | Character | Vibe | Signature activities | Dream |
 |---|---|---|---|
 | 💸 Captain Giveaway | Mega challenges, paisa baantna | NPC giveaways, challenge events, set builder, charity | Private island |
-| ⚡ Turbo Tez | Loud, hyper streamer | Live streams, IRL streams, fan meetups | Stadium meetup |
-| 🎮 Booyah Bhai | Mobile gaming king | Tournaments, gaming setup, esports team | Esports team owner |
-| ✈️ Passport Pari | Travel vlogs | Countries explore karna, hidden spots | 7 continents |
-| 🔥 Roast Raja | Chill roaster | Skits, roast battle stage | Comedy tour |
+| ⚡ Hype Lord | Loud, hyper streamer | Live streams, IRL streams, fan meetups | Stadium meetup |
+| 🎮 Sergeant Snipe | Gaming king | Tournaments, gaming setup, esports team | Esports team owner |
+| ✈️ Miss Passport | Travel vlogs | Countries explore karna, hidden spots | 7 continents |
+| 🔥 Sir Roasts-a-Lot | Chill roaster | Skits, roast battle stage | Comedy tour |
 | 🧪 Doctor Boom | Experiments | Lab, blasts 💥 | Khud ki mega lab |
 
 **MVP mein sirf Captain Giveaway playable hai.** Baaki "Coming Soon" dikhenge.
@@ -159,7 +159,7 @@ Progress har time auto-save hoga. Har session mein kuch naya unlock ho.
 |---|---|
 | **MVP** | Welcome + slides + character select ✅, save system ✅, Captain Giveaway Era 1, 1 shehar, NPC giveaways, Last to Leave the Circle, video upload → views → money, basic shop |
 | Update 1 | Set Builder + 2 challenges + Brainrot tier 6-7 |
-| Update 2 | Turbo Tez character |
+| Update 2 | Hype Lord character |
 | Update 3+ | Baaki characters, trading, eras 3-5 |
 
 ---

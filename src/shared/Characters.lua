@@ -20,8 +20,8 @@ Characters.List = {
 		Tag = "🔥 Most Popular",
 	},
 	{
-		Id = "TurboTez",
-		Name = "Turbo Tez",
+		Id = "HypeLord",
+		Name = "Hype Lord",
 		Emoji = "⚡",
 		Tagline = "Full volume. Full energy. Full LIVE!",
 		Content = "Hype livestreams, IRL streams",
@@ -33,8 +33,8 @@ Characters.List = {
 		Tag = "🔒 Coming Soon",
 	},
 	{
-		Id = "BooyahBhai",
-		Name = "Booyah Bhai",
+		Id = "SergeantSnipe",
+		Name = "Sergeant Snipe",
 		Emoji = "🎮",
 		Tagline = "From a cheap phone to esports glory!",
 		Content = "Mobile gaming, tournaments",
@@ -46,8 +46,8 @@ Characters.List = {
 		Tag = "🔒 Coming Soon",
 	},
 	{
-		Id = "PassportPari",
-		Name = "Passport Pari",
+		Id = "MissPassport",
+		Name = "Miss Passport",
 		Emoji = "✈️",
 		Tagline = "A new country every week!",
 		Content = "Travel vlogs, adventure",
@@ -59,8 +59,8 @@ Characters.List = {
 		Tag = "🔒 Coming Soon",
 	},
 	{
-		Id = "RoastRaja",
-		Name = "Roast Raja",
+		Id = "SirRoastsALot",
+		Name = "Sir Roasts-a-Lot",
 		Emoji = "🔥",
 		Tagline = "Chill voice. Savage roasts.",
 		Content = "Skits, roasts",
