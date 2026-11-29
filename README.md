@@ -47,3 +47,6 @@ Iske bina bhi game chalega, bas progress save nahi hogi (Output mein warning aay
 
 ### 🔁 Intro dobara dekhna hai?
 Character choose karne ke baad intro skip ho jata hai. Dobara dekhna ho to `PlayerData.lua` mein `DATASTORE_NAME` badal do (jaise `_v1` → `_v2`). Isse sabka data naye sire se shuru hoga, isliye ye sirf testing ke liye karna.
+
+## 🌍 Language
+Game ka saara text (jo players dekhte hain) **English** mein hai, taaki Roblox auto-translate use doosri bhashaon mein badal sake. Code ke comments Hinglish mein hain, sirf developers ke liye.

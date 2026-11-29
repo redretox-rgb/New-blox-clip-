@@ -39,14 +39,14 @@ chooseCharacter.OnServerInvoke = function(player, characterId)
 	end
 	local character = Characters.Get(characterId)
 	if not character then
-		return false, "Ye creator exist nahi karta"
+		return false, "This creator doesn't exist"
 	end
 	if not character.Available then
-		return false, character.Name .. " jaldi aa raha hai! 🔒"
+		return false, character.Name .. " is coming soon! 🔒"
 	end
 	local data = PlayerData.WaitFor(player)
 	if not data then
-		return false, "Data load nahi hua, dobara try karo"
+		return false, "Your data didn't load. Please try again"
 	end
 
 	PlayerData.Set(player, "Character", characterId)

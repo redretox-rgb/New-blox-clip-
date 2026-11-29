@@ -25,9 +25,9 @@ local THEME = {
 }
 
 local SLIDES = {
-	{ Emoji = "🎭", Title = "Creator choose karo", Text = "Har creator ki alag lifestyle hai!" },
-	{ Emoji = "🎥", Title = "Videos banao", Text = "Shoot karo, upload karo, views kamao!" },
-	{ Emoji = "💰", Title = "LEGEND bano", Text = "Paisa kamao, upgrade karo, top pe pahuncho!" },
+	{ Emoji = "🎭", Title = "Pick your creator", Text = "Every creator lives a different life!" },
+	{ Emoji = "🎥", Title = "Make videos", Text = "Shoot, upload and rack up views!" },
+	{ Emoji = "💰", Title = "Become a LEGEND", Text = "Earn money, upgrade and reach the top!" },
 }
 
 ---------------------------------------------------------------------
@@ -239,7 +239,7 @@ label({
 	Parent = welcome,
 })
 label({
-	Text = "Ek chhote kamre se shuru karo...\naur duniya ke sabse bade YouTuber bano! 🏆",
+	Text = "Start in a tiny bedroom...\nand become the biggest creator in the world! 🏆",
 	TextColor3 = THEME.Muted,
 	Size = UDim2.fromScale(0.8, 0.22),
 	Position = UDim2.fromScale(0.1, 0.38),
@@ -360,7 +360,7 @@ local statusLabel = label({
 })
 
 label({
-	Text = "💡 Aap baad mein dusri lifestyle bhi try kar sakte ho",
+	Text = "💡 You can try other creator lives later",
 	TextColor3 = THEME.Muted,
 	Size = UDim2.fromScale(0.9, 0.05),
 	Position = UDim2.fromScale(0.05, 0.93),
@@ -420,10 +420,10 @@ local function startCareer(character)
 		tween(currentScreen, 0.3, { GroupTransparency = 1 })
 		tween(background, 0.5, { BackgroundTransparency = 1 }).Completed:Wait()
 		gui:Destroy()
-		showToast(("%s %s ka career shuru! Era 1: Bedroom Days"):format(character.Emoji, character.Name), character.Color)
+		showToast(("%s %s's career begins! Era 1: Bedroom Days"):format(character.Emoji, character.Name), character.Color)
 	else
 		starting = false
-		statusLabel.Text = "⚠️ " .. tostring(ok and message or "Server se connect nahi hua, dobara try karo")
+		statusLabel.Text = "⚠️ " .. tostring(ok and message or "Couldn't reach the server. Please try again")
 		renderCharacter()
 	end
 end
@@ -461,7 +461,7 @@ startButton = button({
 end)
 
 button({
-	Text = "🎲 Pata nahi? Hum choose karte hain!",
+	Text = "🎲 Not sure? Pick for me!",
 	Size = UDim2.fromScale(0.34, 0.11),
 	Position = UDim2.fromScale(0.51, 0.785),
 	Color = THEME.PanelLight,
