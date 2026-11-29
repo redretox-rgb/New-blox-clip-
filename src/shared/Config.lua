@@ -241,9 +241,6 @@ Config.PassEffects = {
 -- Game ke andar ka video platform (real brand ka naam use nahi karte)
 Config.PlatformName = "ViewTube"
 
-	return ("%.1fx views"):format(gear.Multiplier)
-end
-
 ---------------------------------------------------------------------
 -- Recording mini-game
 ---------------------------------------------------------------------
