@@ -46,4 +46,4 @@ Poora game plan: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
 Iske bina bhi game chalega, bas progress save nahi hogi (Output mein warning aayegi).
 
 ### 🔁 Intro dobara dekhna hai?
-Character choose karne ke baad intro skip ho jata hai. Dobara dekhna ho to `Main.server.lua` ke data reset karo, ya DataStore name `PlayerData.lua` mein badal do (jaise `_v1` → `_v2`).
+Character choose karne ke baad intro skip ho jata hai. Dobara dekhna ho to `PlayerData.lua` mein `DATASTORE_NAME` badal do (jaise `_v1` → `_v2`). Isse sabka data naye sire se shuru hoga, isliye ye sirf testing ke liye karna.
