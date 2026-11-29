@@ -18,23 +18,154 @@ Config.Eras = {
 Config.LastPlayableEra = 1
 
 ---------------------------------------------------------------------
--- Gear Shop
--- Kind = "Camera": ek time pe ek camera equip hota hai (Multiplier = views x)
--- Kind = "Accessory": kharidte hi hamesha ka bonus (Multiplier stack hota hai)
--- Player shuru mein sirf Old Phone ke saath start karta hai, baaki sab khud kamata hai.
+-- Gear Shop: har category mein 8 levels (NOOB se ULTRA BRAINROT tak)
+-- Har category ka ek item equip hota hai. Saare equipped items ke multipliers
+-- aapas mein multiply hote hain (zyada achha gear = zyada views).
+-- Item ka Id = "<Category>_<Tier>", jaise "Camera_3".
+-- Har player shuru mein har category ka level 1 (NOOB) item free mein rakhta hai.
 ---------------------------------------------------------------------
-Config.Gear = {
-	{ Id = "Phone", Kind = "Camera", Name = "Old Phone", Emoji = "📱", Price = 0, Multiplier = 1, Era = 1, Description = "Everyone starts somewhere!" },
-	{ Id = "Tripod", Kind = "Accessory", Name = "Tripod", Emoji = "📐", Price = 80, Multiplier = 1.2, Era = 1, Description = "Steady shots, no more shaky videos!" },
-	{ Id = "Webcam", Kind = "Camera", Name = "Webcam", Emoji = "📹", Price = 150, Multiplier = 1.6, Era = 1, Description = "Crisper video, happier viewers!" },
-	{ Id = "RingLight", Kind = "Accessory", Name = "Ring Light", Emoji = "💡", Price = 300, Multiplier = 1.4, Era = 1, Description = "Pro lighting makes you GLOW!" },
-	{ Id = "VlogCam", Kind = "Camera", Name = "Vlog Camera", Emoji = "📷", Price = 600, Multiplier = 2.5, Era = 1, Description = "A real creator camera!" },
+Config.Tiers = {
+	{ Name = "NOOB", Color = Color3.fromRGB(150, 140, 130), Material = Enum.Material.SmoothPlastic, PriceFactor = 0, Bonus = 0 },
+	{ Name = "BASIC", Color = Color3.fromRGB(80, 150, 230), Material = Enum.Material.SmoothPlastic, PriceFactor = 1, Bonus = 0.1 },
+	{ Name = "PRO", Color = Color3.fromRGB(45, 45, 60), Material = Enum.Material.SmoothPlastic, PriceFactor = 4, Bonus = 0.25 },
+	{ Name = "ELITE", Color = Color3.fromRGB(150, 70, 230), Material = Enum.Material.SmoothPlastic, PriceFactor = 15, Bonus = 0.5 },
+	{ Name = "LEGEND", Color = Color3.fromRGB(255, 190, 40), Material = Enum.Material.Foil, PriceFactor = 60, Bonus = 0.8 },
+	{ Name = "BRAINROT", Brainrot = true, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Neon, PriceFactor = 250, Bonus = 1.3 },
+	{ Name = "MEGA BRAINROT", Brainrot = true, Color = Color3.fromRGB(0, 240, 170), Material = Enum.Material.Neon, PriceFactor = 1000, Bonus = 2 },
+	{ Name = "ULTRA BRAINROT", Brainrot = true, Rainbow = true, Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.Neon, PriceFactor = 5000, Bonus = 3 },
 }
 
+local TIER_DESCRIPTIONS = {
+	"Everyone starts somewhere!",
+	"A solid first upgrade.",
+	"Pro creators use this!",
+	"Elite gear for elite creators.",
+	"Legendary! Other creators are jealous.",
+	"🧠 Brainrot energy detected...",
+	"🧠🧠 Your viewers' brains are melting!",
+	"🌈 The final form. ULTRA BRAINROT!",
+}
+
+-- Power = ye category views pe kitna asar daalti hai
+Config.GearCategories = {
+	{ Id = "Camera", Name = "Camera", Emoji = "📷", BasePrice = 150, Power = 2.5, Items = {
+		"Old Phone", "Webcam", "Vlog Camera", "DSLR", "Cinema Camera", "Cameriono Standinino", "Flashino Blindolini", "Il Cinematico Supremo",
+	} },
+	{ Id = "Mic", Name = "Mic", Emoji = "🎤", BasePrice = 120, Power = 1.2, Items = {
+		"Earphone Mic", "Clip-On Mic", "USB Mic", "Studio Mic", "Golden Mic", "Microfono Screamatello", "Bassolini Earthquakino", "Il Vocalissimo Supremo",
+	} },
+	{ Id = "PC", Name = "PC", Emoji = "🖥️", BasePrice = 200, Power = 1, Items = {
+		"Potato PC", "Office PC", "Gaming PC", "RGB Beast", "Quantum PC", "Computeroni Lagolini", "Processorino Turbotto", "Il Cervellone Infinito",
+	} },
+	{ Id = "Monitor", Name = "Monitor", Emoji = "📺", BasePrice = 160, Power = 0.8, Items = {
+		"Tiny Monitor", "HD Monitor", "Curved Monitor", "4K Monitor", "Triple Monitor", "Pixelino Glowini", "Schermo Gigantino", "L'Occhio Cosmico",
+	} },
+	{ Id = "Lights", Name = "Lights", Emoji = "💡", BasePrice = 100, Power = 1, Items = {
+		"Desk Lamp", "LED Strip", "Ring Light", "Softbox Kit", "Studio Rig", "Lampadino Discotto", "Neonissimo Flashata", "Il Sole Tascabile",
+	} },
+	{ Id = "Stand", Name = "Stand", Emoji = "📐", BasePrice = 80, Power = 0.6, Items = {
+		"Stack of Books", "Mini Tripod", "Tripod", "Gimbal", "Camera Crane", "Tripodino Ballerino", "Gimballo Spinnerino", "La Gru Volante",
+	} },
+	{ Id = "Keyboard", Name = "Keyboard", Emoji = "⌨️", BasePrice = 50, Power = 0.3, Items = {
+		"Rubber Keyboard", "Basic Keyboard", "RGB Keyboard", "Mechanical Keyboard", "Custom Keyboard", "Keyboardo Spaghettino", "Tastierino Clackeroni", "La Tastiera Infinita",
+	} },
+	{ Id = "Mouse", Name = "Mouse", Emoji = "🖱️", BasePrice = 40, Power = 0.3, Items = {
+		"Ball Mouse", "Basic Mouse", "Gaming Mouse", "Pro Mouse", "Wireless Legend", "Mousolino Squeakini", "Clickerino Turbotto", "Il Topo Supremo",
+	} },
+	{ Id = "Desk", Name = "Desk", Emoji = "🗄️", BasePrice = 90, Power = 0.4, Items = {
+		"Folding Table", "Wooden Desk", "Gaming Desk", "Standing Desk", "Glass Desk", "Tavolino Bouncino", "Scrivania Galattica", "Il Tavolo Supremo",
+	} },
+	{ Id = "Chair", Name = "Chair", Emoji = "💺", BasePrice = 90, Power = 0.4, Items = {
+		"Plastic Stool", "Office Chair", "Gaming Chair", "Racing Chair", "Throne Chair", "Sediolina Spinnerina", "Poltrona Rocketta", "Il Trono Brainrotto",
+	} },
+	{ Id = "Bed", Name = "Bed", Emoji = "🛏️", BasePrice = 70, Power = 0.3, Items = {
+		"Floor Mattress", "Single Bed", "Double Bed", "Water Bed", "Royal Bed", "Lettino Bouncino", "Materasso Nuvolino", "Il Letto Cosmico",
+	} },
+}
+
+-- Saare items ki list banao
+Config.Gear = {}
+Config.GearById = {}
+for _, category in Config.GearCategories do
+	category.ItemIds = {}
+	for tier, name in category.Items do
+		local tierInfo = Config.Tiers[tier]
+		local multiplier = 1 + tierInfo.Bonus * category.Power
+		local item = {
+			Id = category.Id .. "_" .. tier,
+			Category = category.Id,
+			Tier = tier,
+			Name = name,
+			Emoji = category.Emoji,
+			Price = math.floor(category.BasePrice * tierInfo.PriceFactor),
+			Multiplier = math.floor(multiplier * 100 + 0.5) / 100,
+			Description = TIER_DESCRIPTIONS[tier],
+		}
+		table.insert(Config.Gear, item)
+		table.insert(category.ItemIds, item.Id)
+		Config.GearById[item.Id] = item
+	end
+end
+
 function Config.GetGear(id)
-	for _, gear in Config.Gear do
-		if gear.Id == id then
-			return gear
+	return Config.GearById[id]
+end
+
+function Config.GetCategory(id)
+	for _, category in Config.GearCategories do
+		if category.Id == id then
+			return category
+		end
+	end
+	return nil
+end
+
+function Config.DefaultGearId(categoryId)
+	return categoryId .. "_1"
+end
+
+-- Shop mein dikhne wala bonus text
+function Config.GearBonusText(item)
+	if item.Tier == 1 then
+		return "Starter gear"
+	end
+	return ("x%s views"):format(tostring(item.Multiplier))
+end
+
+-- Camera ka model (haath mein aur desk pe): level ke saath bada aur rangeen
+function Config.CameraModel(tier)
+	tier = tier or 1
+	local tierInfo = Config.Tiers[tier] or Config.Tiers[1]
+	local grow = 1 + 0.12 * (tier - 1)
+	if tier == 1 then
+		return { Size = Vector3.new(0.5, 0.9, 0.15), Color = Color3.fromRGB(15, 15, 15), Material = Enum.Material.SmoothPlastic }
+	end
+	return {
+		Size = Vector3.new(0.9, 0.65, 0.6) * grow,
+		Color = tier <= 3 and Color3.fromRGB(30, 30, 35) or tierInfo.Color,
+		Material = tierInfo.Material,
+	}
+end
+
+---------------------------------------------------------------------
+-- 📋 Milestones (Tasks section): goal poora karo → CLAIM karke paisa lo
+---------------------------------------------------------------------
+Config.Milestones = {
+	{ Id = "FirstVideo", Emoji = "🎬", Text = "Upload your first video", Stat = "VideosPosted", Goal = 1, Reward = 20 },
+	{ Id = "Subs10", Emoji = "👥", Text = "Reach 10 subscribers", Stat = "Subscribers", Goal = 10, Reward = 25 },
+	{ Id = "Videos5", Emoji = "🎬", Text = "Upload 5 videos", Stat = "VideosPosted", Goal = 5, Reward = 50 },
+	{ Id = "Views1K", Emoji = "👀", Text = "Get 1,000 total views", Stat = "Views", Goal = 1000, Reward = 60 },
+	{ Id = "Subs100", Emoji = "👥", Text = "Reach 100 subscribers", Stat = "Subscribers", Goal = 100, Reward = 120 },
+	{ Id = "Videos25", Emoji = "🎬", Text = "Upload 25 videos", Stat = "VideosPosted", Goal = 25, Reward = 250 },
+	{ Id = "Views10K", Emoji = "👀", Text = "Get 10,000 total views", Stat = "Views", Goal = 10000, Reward = 300 },
+	{ Id = "Subs500", Emoji = "👥", Text = "Reach 500 subscribers", Stat = "Subscribers", Goal = 500, Reward = 400 },
+	{ Id = "Subs1K", Emoji = "🏆", Text = "Reach 1,000 subscribers", Stat = "Subscribers", Goal = 1000, Reward = 1000 },
+}
+
+function Config.GetMilestone(id)
+	for _, milestone in Config.Milestones do
+		if milestone.Id == id then
+			return milestone
 		end
 	end
 	return nil
@@ -107,21 +238,9 @@ Config.PassEffects = {
 	VIP = 1.5, -- subscribers x1.5
 }
 
--- Camera ka model (haath mein aur desk pe) kaisa dikhega
-Config.CameraModels = {
-	Phone = { Size = Vector3.new(0.5, 0.9, 0.15), Color = Color3.fromRGB(15, 15, 15) },
-	Webcam = { Size = Vector3.new(0.9, 0.6, 0.6), Color = Color3.fromRGB(60, 60, 70) },
-	VlogCam = { Size = Vector3.new(1.1, 0.8, 0.8), Color = Color3.fromRGB(20, 20, 20) },
-}
-
 -- Game ke andar ka video platform (real brand ka naam use nahi karte)
 Config.PlatformName = "ViewTube"
 
--- Shop mein dikhne wala bonus text
-function Config.GearBonusText(gear)
-	if gear.Kind == "Accessory" then
-		return ("+%d%% views (forever)"):format(math.floor((gear.Multiplier - 1) * 100 + 0.5))
-	end
 	return ("%.1fx views"):format(gear.Multiplier)
 end
 

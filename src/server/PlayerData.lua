@@ -6,6 +6,9 @@
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local DATASTORE_NAME = "ViralLife_PlayerData_v1"
 
@@ -16,8 +19,9 @@ local DEFAULT_DATA = {
 	Views = 0,
 	Era = 1,
 	TutorialStep = 1, -- 1-5 = tutorial chal raha hai, 6 = khatam
-	Camera = "Phone", -- equipped camera
-	OwnedGear = { Phone = true },
+	OwnedGear = {}, -- { ["Camera_2"] = true, ... } (level 1 items apne aap mil jaate hain)
+	Equipped = {}, -- { Camera = "Camera_2", Mic = "Mic_1", ... }
+	Claimed = {}, -- claimed milestones { Subs10 = true }
 	VideosPosted = 0,
 	RecentVideos = {}, -- last 5 videos { Title, Views }
 	ViralBoosts = 0, -- kharide hue Viral Boosts (agla video viral)
@@ -35,7 +39,6 @@ local ATTRIBUTES = {
 	Views = true,
 	Era = true,
 	TutorialStep = true,
-	Camera = true,
 	VideosPosted = true,
 	ViralBoosts = true,
 }
@@ -144,11 +147,47 @@ local function publish(player, field)
 	end
 end
 
+-- Purane version ka gear naye system mein badlo, aur level 1 items sabko do
+local OLD_GEAR = { Phone = "Camera_1", Webcam = "Camera_2", VlogCam = "Camera_3", Tripod = "Stand_3", RingLight = "Lights_3" }
+local function fixGear(data)
+	data.OwnedGear = data.OwnedGear or {}
+	data.Equipped = data.Equipped or {}
+	data.Claimed = data.Claimed or {}
+	for oldId, newId in OLD_GEAR do
+		if data.OwnedGear[oldId] then
+			data.OwnedGear[oldId] = nil
+			data.OwnedGear[newId] = true
+			local item = Config.GetGear(newId)
+			if item.Category ~= "Camera" then
+				data.Equipped[item.Category] = newId
+			end
+		end
+	end
+	if type(data.Camera) == "string" then
+		data.Equipped.Camera = OLD_GEAR[data.Camera] or data.Equipped.Camera
+		data.Camera = nil
+	end
+	for _, category in Config.GearCategories do
+		local default = Config.DefaultGearId(category.Id)
+		data.OwnedGear[default] = true
+		local equipped = data.Equipped[category.Id]
+		if not equipped or not Config.GetGear(equipped) or not data.OwnedGear[equipped] then
+			data.Equipped[category.Id] = default
+		end
+	end
+	for id in data.OwnedGear do
+		if not Config.GetGear(id) then
+			data.OwnedGear[id] = nil
+		end
+	end
+end
+
 local function onPlayerAdded(player)
 	local data, ok = loadData(player)
 	if not player.Parent then
 		return -- load ke dauraan player chala gaya
 	end
+	fixGear(data)
 	sessions[player] = data
 	canSave[player] = ok
 	createLeaderstats(player, data)
@@ -157,6 +196,12 @@ local function onPlayerAdded(player)
 	end
 	for gearId in data.OwnedGear do
 		player:SetAttribute("Owns_" .. gearId, true)
+	end
+	for categoryId, gearId in data.Equipped do
+		player:SetAttribute("Equip_" .. categoryId, gearId)
+	end
+	for milestoneId in data.Claimed do
+		player:SetAttribute("Claimed_" .. milestoneId, true)
 	end
 end
 
@@ -206,6 +251,24 @@ function PlayerData.GiveGear(player, gearId)
 	end
 	data.OwnedGear[gearId] = true
 	player:SetAttribute("Owns_" .. gearId, true)
+end
+
+function PlayerData.Equip(player, categoryId, gearId)
+	local data = sessions[player]
+	if not data then
+		return
+	end
+	data.Equipped[categoryId] = gearId
+	player:SetAttribute("Equip_" .. categoryId, gearId)
+end
+
+function PlayerData.MarkClaimed(player, milestoneId)
+	local data = sessions[player]
+	if not data then
+		return
+	end
+	data.Claimed[milestoneId] = true
+	player:SetAttribute("Claimed_" .. milestoneId, true)
 end
 
 function PlayerData.Start()

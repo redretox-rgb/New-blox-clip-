@@ -35,6 +35,7 @@ local remotes = {
 	ShopOpened = remote("RemoteEvent", "ShopOpened"),
 	BuyGear = remote("RemoteFunction", "BuyGear"),
 	EquipGear = remote("RemoteFunction", "EquipGear"),
+	ClaimMilestone = remote("RemoteFunction", "ClaimMilestone"),
 }
 
 folder.Parent = ReplicatedStorage

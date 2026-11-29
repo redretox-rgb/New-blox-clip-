@@ -1,11 +1,12 @@
 -- GameUI (LocalScript)
 -- Creator choose karne ke baad ki saari UI:
---   • Stats (top-right): Subscribers, Money, Views
---   • Era progress bar (top-center) + notifications
---   • Tutorial task box + marker, SHOP button, RECORD button
+--   • Stats (top-right corner): Subscribers, Money, Views
+--   • Notifications (top-center)
+--   • Left: SHOP + TASKS buttons, tutorial marker, RECORD button
 --   • Recording mini-game
 --   • Computer: boot → desktop → ViewTube Studio → upload → publish
---   • Shop: 💵 Gear (in-game paise) + 💎 Exclusive (Robux)
+--   • Shop: 💵 Gear (11 categories × 8 levels) + 💎 Exclusive (Robux)
+--   • Tasks: Era progress, current task, milestones (CLAIM rewards)
 --   • Room mein player ka apna gear (desk camera, tripod, ring light)
 --   • PC se udte hue +views / +subs / +money
 
@@ -36,6 +37,7 @@ for _, name in {
 	"ShopOpened",
 	"BuyGear",
 	"EquipGear",
+	"ClaimMilestone",
 } do
 	R[name] = Remotes:WaitForChild(name)
 end
@@ -214,6 +216,7 @@ end
 local gui = create("ScreenGui", {
 	Name = "GameUI",
 	ResetOnSpawn = false,
+	IgnoreGuiInset = true, -- stats ekdum top-right corner mein
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	Parent = player:WaitForChild("PlayerGui"),
 })
@@ -239,41 +242,6 @@ local function updateScale()
 end
 
 ---------------------------------------------------------------------
--- Top-center: Era progress
----------------------------------------------------------------------
-
-local eraPanel = autoScale(panel({
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 8),
-	Size = UDim2.fromOffset(400, 52),
-	Parent = gui,
-}))
-local eraTitle = label({
-	Font = THEME.TitleFont,
-	Size = UDim2.new(1, -20, 0, 20),
-	Position = UDim2.fromOffset(10, 4),
-	MaxTextSize = 18,
-	Parent = eraPanel,
-})
-local barBack = create("Frame", {
-	Size = UDim2.new(1, -20, 0, 20),
-	Position = UDim2.fromOffset(10, 27),
-	BackgroundColor3 = THEME.PanelLight,
-	Parent = eraPanel,
-}, { corner(10) })
-local barFill = create("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = THEME.Accent,
-	Parent = barBack,
-}, { corner(10) })
-local barText = label({
-	Size = UDim2.fromScale(1, 1),
-	MaxTextSize = 14,
-	ZIndex = 2,
-	Parent = barBack,
-})
-
----------------------------------------------------------------------
 -- Top-right: Stats (ek ke neeche ek) — bada icon + mota outlined number
 ---------------------------------------------------------------------
 
@@ -290,7 +258,7 @@ end
 
 local statsColumn = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 6),
+	Position = UDim2.new(1, -10, 0, 8),
 	Size = UDim2.fromOffset(230, 3 * 52 + 2 * 2),
 	BackgroundTransparency = 1,
 	Parent = gui,
@@ -341,7 +309,7 @@ end
 
 local toastArea = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 70),
+	Position = UDim2.new(0.5, 0, 0, 14),
 	Size = UDim2.fromOffset(520, 220),
 	BackgroundTransparency = 1,
 	ZIndex = 20, -- computer/shop ke upar bhi dikhe
@@ -369,34 +337,6 @@ local function toast(text, kind)
 		item:Destroy()
 	end)
 end
-
----------------------------------------------------------------------
--- Left: Task box
----------------------------------------------------------------------
-
-local taskPanel = autoScale(panel({
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 12, 0.55, 0),
-	Size = UDim2.fromOffset(280, 84),
-	Parent = gui,
-}))
-local taskHeader = label({
-	Font = THEME.TitleFont,
-	TextColor3 = THEME.Gold,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Size = UDim2.new(1, -20, 0, 22),
-	Position = UDim2.fromOffset(10, 6),
-	MaxTextSize = 18,
-	Parent = taskPanel,
-})
-local taskText = label({
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextYAlignment = Enum.TextYAlignment.Top,
-	Size = UDim2.new(1, -20, 0, 46),
-	Position = UDim2.fromOffset(10, 32),
-	MaxTextSize = 17,
-	Parent = taskPanel,
-})
 
 ---------------------------------------------------------------------
 -- Right: live video card (stats ke neeche)
@@ -1325,43 +1265,61 @@ R.OpenComputer.OnClientEvent:Connect(function()
 end)
 
 ---------------------------------------------------------------------
--- SHOP: 2 tabs — 💵 GEAR (in-game paise) aur 💎 EXCLUSIVE (Robux)
--- Bade rang-birange cards, mota outline wala text, hara price button
+-- SHOP: 💵 GEAR (11 categories × 8 levels) + 💎 EXCLUSIVE (Robux)
+-- Gear tab mein upar category bar hai jo right ki taraf swipe/scroll hoti hai.
 ---------------------------------------------------------------------
 
 local MarketplaceService = game:GetService("MarketplaceService")
 
-local GEAR_COLORS = {
-	Phone = { Color3.fromRGB(150, 160, 175), Color3.fromRGB(95, 105, 120) },
-	Tripod = { Color3.fromRGB(70, 210, 200), Color3.fromRGB(20, 140, 150) },
-	Webcam = { Color3.fromRGB(80, 170, 255), Color3.fromRGB(30, 100, 220) },
-	RingLight = { Color3.fromRGB(255, 220, 80), Color3.fromRGB(240, 150, 20) },
-	VlogCam = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(120, 50, 220) },
-}
 local BUY_GREEN = Color3.fromRGB(70, 210, 70)
 local CARD_DISABLED = Color3.fromRGB(140, 140, 150)
+local OUTLINE = Color3.fromRGB(20, 20, 30)
 
-local shopModal = newModal(680, 520, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
-shopModal:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(20, 20, 30)
+local function strokeBorder(target, thickness)
+	return create("UIStroke", { Color = OUTLINE, Thickness = thickness or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = target })
+end
+
+-- Tier ke hisaab se card ka gradient
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 70)),
+	ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 180, 40)),
+	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(120, 230, 60)),
+	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(40, 200, 255)),
+	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(140, 80, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 200)),
+})
+local function tierGradient(tier)
+	local info = Config.Tiers[tier]
+	if info.Rainbow then
+		return RAINBOW
+	end
+	local base = info.Color
+	if tier == 3 then
+		base = Color3.fromRGB(90, 95, 120)
+	end
+	return ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.25), base:Lerp(Color3.new(0, 0, 0), 0.25))
+end
+
+local shopModal = newModal(700, 540, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
+shopModal:FindFirstChildOfClass("UIStroke").Color = OUTLINE
 shopModal:FindFirstChildOfClass("UIStroke").Thickness = 4
 closeButton(shopModal)
 
--- Bada title (box ke upar se bahar nikla hua)
-local shopTitle = outlined(label({
-	Text = "🛒 Creator Shop!",
-	Font = THEME.TitleFont,
-	TextColor3 = Color3.fromRGB(255, 255, 255),
-	Size = UDim2.fromOffset(460, 70),
-	Position = UDim2.new(0.5, -230, 0, -44),
-	MaxTextSize = 56,
-	ZIndex = 8,
-	Parent = shopModal,
-}), 4)
-create("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 150, 20)),
-	Rotation = 90,
-	Parent = shopTitle,
-})
+local function bigTitle(parent, text, color1, color2)
+	local title = outlined(label({
+		Text = text,
+		Font = THEME.TitleFont,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Size = UDim2.fromOffset(480, 70),
+		Position = UDim2.new(0.5, -240, 0, -44),
+		MaxTextSize = 56,
+		ZIndex = 8,
+		Parent = parent,
+	}), 4)
+	create("UIGradient", { Color = ColorSequence.new(color1, color2), Rotation = 90, Parent = title })
+	return title
+end
+bigTitle(shopModal, "🛒 Creator Shop!", Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 150, 20))
 
 local shopStatus = outlined(label({
 	Font = THEME.TitleFont,
@@ -1370,18 +1328,15 @@ local shopStatus = outlined(label({
 	MaxTextSize = 20,
 	Parent = shopModal,
 }), 2)
-
 local function setShopStatus(text, good)
 	shopStatus.TextColor3 = good and Color3.fromRGB(120, 240, 120) or Color3.fromRGB(255, 110, 110)
 	shopStatus.Text = text
 end
 
--- Tabs
-local tabs = {}
-local function scrollArea()
+local function scrollArea(parent, top)
 	return create("ScrollingFrame", {
-		Size = UDim2.new(1, -24, 1, -146),
-		Position = UDim2.fromOffset(12, 96),
+		Size = UDim2.new(1, -24, 1, -(top + 48)),
+		Position = UDim2.fromOffset(12, top),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 8,
@@ -1390,7 +1345,7 @@ local function scrollArea()
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Visible = false,
-		Parent = shopModal,
+		Parent = parent,
 	}, {
 		create("UIListLayout", {
 			Padding = UDim.new(0, 12),
@@ -1400,19 +1355,68 @@ local function scrollArea()
 		create("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
 	})
 end
-local gearScroll = scrollArea()
-local exclusiveScroll = scrollArea()
 
+-- Category bar (sirf Gear tab mein): right ki taraf scroll hoti hai
+local categoryBar = create("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 0, 54),
+	Position = UDim2.fromOffset(12, 92),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 4,
+	ScrollBarImageColor3 = Color3.fromRGB(150, 150, 160),
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.X,
+	ScrollingDirection = Enum.ScrollingDirection.X,
+	Visible = false,
+	Parent = shopModal,
+}, {
+	create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+	}),
+	create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 40) }),
+})
+-- "Aur bhi hai →" hint
+local swipeHint = outlined(label({
+	Text = "▶",
+	Font = THEME.TitleFont,
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	Size = UDim2.fromOffset(30, 40),
+	Position = UDim2.new(1, -42, 0, 99),
+	MaxTextSize = 26,
+	ZIndex = 7,
+	Visible = false,
+	Parent = shopModal,
+}), 2.5)
+TweenService:Create(
+	swipeHint,
+	TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{ Position = UDim2.new(1, -34, 0, 99) }
+):Play()
+categoryBar:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	local maxX = categoryBar.AbsoluteCanvasSize.X - categoryBar.AbsoluteWindowSize.X
+	swipeHint.TextTransparency = categoryBar.CanvasPosition.X >= maxX - 4 and 1 or 0
+end)
+
+local gearScroll = scrollArea(shopModal, 150)
+local exclusiveScroll = scrollArea(shopModal, 96)
+
+-- Tabs
+local tabs = {}
+local currentTab = "Gear"
 local function selectTab(name)
+	currentTab = name
 	gearScroll.Visible = name == "Gear"
+	categoryBar.Visible = name == "Gear"
+	swipeHint.Visible = name == "Gear"
 	exclusiveScroll.Visible = name == "Exclusive"
-	for tabName, tabButton in tabs do
+	for tabName, tab in tabs do
 		local active = tabName == name
-		tabButton.BackgroundColor3 = active and (tabName == "Gear" and BUY_GREEN or Color3.fromRGB(80, 150, 255))
-			or Color3.fromRGB(200, 200, 210)
+		tab.BackgroundColor3 = active and (tabName == "Gear" and BUY_GREEN or Color3.fromRGB(80, 150, 255)) or Color3.fromRGB(200, 200, 210)
 	end
 end
-
 local function tabButton(name, text, x)
 	local tab = button({
 		Text = text,
@@ -1423,14 +1427,14 @@ local function tabButton(name, text, x)
 	}, function()
 		selectTab(name)
 	end)
-	create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = tab })
+	strokeBorder(tab)
 	tab.TextStrokeTransparency = 0
 	tabs[name] = tab
 end
 tabButton("Gear", "💵 GEAR", -196)
 tabButton("Exclusive", "💎 EXCLUSIVE", 6)
 
--- Ek bada card
+-- Ek bada card (store style)
 local function shopCard(parent, order, opts, onClick)
 	local cardFrame = create("Frame", {
 		LayoutOrder = order,
@@ -1439,27 +1443,38 @@ local function shopCard(parent, order, opts, onClick)
 		Parent = parent,
 	}, {
 		corner(18),
-		create("UIGradient", { Color = ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = 90 }),
-		create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		create("UIGradient", { Color = opts.Gradient or ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = opts.Gradient and 0 or 90 }),
 	})
-	label({
-		Text = opts.Emoji,
-		Rotation = -8,
-		Size = UDim2.fromOffset(104, 104),
-		Position = UDim2.fromOffset(12, 11),
-		MaxTextSize = 84,
-		Parent = cardFrame,
-	})
+	strokeBorder(cardFrame)
+	label({ Text = opts.Emoji, Rotation = -8, Size = UDim2.fromOffset(96, 96), Position = UDim2.fromOffset(14, 8), MaxTextSize = 76, Parent = cardFrame })
 	if opts.Badge then
 		outlined(label({
 			Text = opts.Badge,
 			Font = THEME.TitleFont,
 			Rotation = -12,
 			Size = UDim2.fromOffset(56, 40),
-			Position = UDim2.fromOffset(78, 78),
+			Position = UDim2.fromOffset(78, 74),
 			MaxTextSize = 34,
 			Parent = cardFrame,
 		}), 3)
+	end
+	if opts.TierName then
+		local pill = create("Frame", {
+			Size = UDim2.fromOffset(112, 22),
+			Position = UDim2.fromOffset(6, 98),
+			BackgroundColor3 = Color3.fromRGB(20, 20, 30),
+			BackgroundTransparency = 0.25,
+			Parent = cardFrame,
+		}, { corner(11) })
+		outlined(label({
+			Text = opts.TierName,
+			Font = THEME.TitleFont,
+			TextColor3 = opts.TierColor or Color3.fromRGB(255, 255, 255),
+			Size = UDim2.new(1, -8, 1, -4),
+			Position = UDim2.fromOffset(4, 2),
+			MaxTextSize = 13,
+			Parent = pill,
+		}), 1)
 	end
 	outlined(label({
 		Text = opts.Title,
@@ -1467,7 +1482,7 @@ local function shopCard(parent, order, opts, onClick)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Size = UDim2.new(1, -310, 0, 40),
 		Position = UDim2.fromOffset(128, 10),
-		MaxTextSize = 34,
+		MaxTextSize = 32,
 		Parent = cardFrame,
 	}), 3)
 	local description = outlined(label({
@@ -1477,7 +1492,7 @@ local function shopCard(parent, order, opts, onClick)
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Size = UDim2.new(1, -310, 0, 62),
 		Position = UDim2.fromOffset(128, 54),
-		MaxTextSize = 19,
+		MaxTextSize = 18,
 		Parent = cardFrame,
 	}), 2)
 	local action = button({
@@ -1486,35 +1501,109 @@ local function shopCard(parent, order, opts, onClick)
 		Size = UDim2.fromOffset(160, 60),
 		Position = UDim2.new(1, -16, 0.5, 0),
 		Color = BUY_GREEN,
-		MaxTextSize = 30,
+		MaxTextSize = 28,
 		Radius = 12,
 		Parent = cardFrame,
 	}, onClick)
 	action.TextStrokeTransparency = 0
-	create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = action })
+	strokeBorder(action)
 	return action, description
 end
 
--- 💵 GEAR tab
-local gearButtons = {}
-for index, gear in Config.Gear do
-	gearButtons[gear.Id] = shopCard(gearScroll, index, {
-		Emoji = gear.Emoji,
-		Title = gear.Name,
-		Description = (gear.Description or "") .. "\n" .. Config.GearBonusText(gear),
-		Colors = GEAR_COLORS[gear.Id] or { Color3.fromRGB(120, 200, 255), Color3.fromRGB(60, 120, 220) },
-	}, function()
-		local remote = player:GetAttribute("Owns_" .. gear.Id) and R.EquipGear or R.BuyGear
-		local ok, success, message = pcall(function()
-			return remote:InvokeServer(gear.Id)
-		end)
-		if ok then
-			setShopStatus(tostring(message or ""), success)
-		end
+-- 💵 GEAR: category chips + items
+local currentCategory = Config.GearCategories[1].Id
+local categoryChips = {}
+local gearButtons = {} -- [itemId] = button (sirf current category)
+
+local function gearAction(item)
+	local owned = player:GetAttribute("Owns_" .. item.Id)
+	local remote = owned and R.EquipGear or R.BuyGear
+	local ok, success, message = pcall(function()
+		return remote:InvokeServer(item.Id)
 	end)
+	if ok then
+		setShopStatus(tostring(message or ""), success)
+	end
 end
 
--- 💎 EXCLUSIVE tab (Robux)
+local function refreshGearButtons()
+	local money = player:GetAttribute("Money") or 0
+	for itemId, action in gearButtons do
+		local item = Config.GetGear(itemId)
+		local owned = player:GetAttribute("Owns_" .. itemId)
+		local previousOwned = item.Tier == 1 or player:GetAttribute("Owns_" .. item.Category .. "_" .. (item.Tier - 1))
+		if player:GetAttribute("Equip_" .. item.Category) == itemId then
+			action.Text = "✅ EQUIPPED"
+			action.BackgroundColor3 = CARD_DISABLED
+			action:SetAttribute("Disabled", true)
+		elseif owned then
+			action.Text = "EQUIP"
+			action.BackgroundColor3 = Color3.fromRGB(80, 150, 255)
+			action:SetAttribute("Disabled", false)
+		elseif not previousOwned then
+			action.Text = "🔒 $" .. fmt(item.Price)
+			action.BackgroundColor3 = Color3.fromRGB(110, 110, 120)
+			action:SetAttribute("Disabled", false)
+		else
+			action.Text = "$" .. fmt(item.Price)
+			action.BackgroundColor3 = money >= item.Price and BUY_GREEN or Color3.fromRGB(230, 90, 90)
+			action:SetAttribute("Disabled", false)
+		end
+	end
+end
+
+local function showCategory(categoryId)
+	currentCategory = categoryId
+	for id, chip in categoryChips do
+		local active = id == categoryId
+		chip.BackgroundColor3 = active and Color3.fromRGB(255, 200, 40) or Color3.fromRGB(235, 235, 242)
+		chip.TextColor3 = active and Color3.fromRGB(255, 255, 255) or THEME.DarkText
+		chip.TextStrokeTransparency = active and 0 or 1
+	end
+	for _, child in gearScroll:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	gearButtons = {}
+	local category = Config.GetCategory(categoryId)
+	for _, itemId in category.ItemIds do
+		local item = Config.GetGear(itemId)
+		local tier = Config.Tiers[item.Tier]
+		local action = shopCard(gearScroll, item.Tier, {
+			Emoji = (tier.Brainrot and "🧠" or "") .. item.Emoji,
+			Title = item.Name,
+			Description = item.Description .. "\n" .. Config.GearBonusText(item),
+			Gradient = tierGradient(item.Tier),
+			TierName = ("LV %d · %s"):format(item.Tier, tier.Name),
+			TierColor = tier.Rainbow and Color3.fromRGB(255, 230, 90) or tier.Color:Lerp(Color3.new(1, 1, 1), 0.35),
+		}, function()
+			gearAction(item)
+		end)
+		gearButtons[itemId] = action
+	end
+	gearScroll.CanvasPosition = Vector2.zero
+	refreshGearButtons()
+end
+
+for index, category in Config.GearCategories do
+	local chip = button({
+		LayoutOrder = index,
+		Text = category.Emoji .. " " .. category.Name,
+		Size = UDim2.fromOffset(128, 42),
+		Color = Color3.fromRGB(235, 235, 242),
+		TextColor3 = THEME.DarkText,
+		MaxTextSize = 19,
+		Radius = 21,
+		Parent = categoryBar,
+	}, function()
+		showCategory(category.Id)
+	end)
+	strokeBorder(chip, 2.5)
+	categoryChips[category.Id] = chip
+end
+
+-- 💎 EXCLUSIVE (Robux)
 local function promptRobux(item, isPass)
 	if not item.Id or item.Id == 0 then
 		setShopStatus("⚙️ Not set up yet! Add the ID in Config.lua", false)
@@ -1533,58 +1622,40 @@ local function promptRobux(item, isPass)
 end
 
 local passButtons = {}
-local order = 0
-for _, pass in Config.GamePasses do
-	order += 1
-	passButtons[pass.Key] = shopCard(exclusiveScroll, order, {
-		Emoji = pass.Emoji,
-		Badge = pass.Badge,
-		Title = pass.Name,
-		Description = pass.Description,
-		Colors = pass.Colors,
-	}, function()
-		if not player:GetAttribute("Pass_" .. pass.Key) then
-			promptRobux(pass, true)
-		end
-	end)
-end
 local productButtons = {}
-for _, product in Config.Products do
-	order += 1
-	local action, description = shopCard(exclusiveScroll, order, {
-		Emoji = product.Emoji,
-		Badge = product.Badge,
-		Title = product.Name,
-		Description = product.Description,
-		Colors = product.Colors,
-	}, function()
-		promptRobux(product, false)
-	end)
-	productButtons[product.Key] = { Button = action, Description = description, Product = product }
+do
+	local order = 0
+	for _, pass in Config.GamePasses do
+		order += 1
+		passButtons[pass.Key] = shopCard(exclusiveScroll, order, {
+			Emoji = pass.Emoji,
+			Badge = pass.Badge,
+			Title = pass.Name,
+			Description = pass.Description,
+			Colors = pass.Colors,
+		}, function()
+			if not player:GetAttribute("Pass_" .. pass.Key) then
+				promptRobux(pass, true)
+			end
+		end)
+	end
+	for _, product in Config.Products do
+		order += 1
+		local action, description = shopCard(exclusiveScroll, order, {
+			Emoji = product.Emoji,
+			Badge = product.Badge,
+			Title = product.Name,
+			Description = product.Description,
+			Colors = product.Colors,
+		}, function()
+			promptRobux(product, false)
+		end)
+		productButtons[product.Key] = { Button = action, Description = description, Product = product }
+	end
 end
 
 local function refreshShop()
-	local money = player:GetAttribute("Money") or 0
-	for _, gear in Config.Gear do
-		local action = gearButtons[gear.Id]
-		if gear.Kind == "Accessory" and player:GetAttribute("Owns_" .. gear.Id) then
-			action.Text = "✅ OWNED"
-			action.BackgroundColor3 = CARD_DISABLED
-			action:SetAttribute("Disabled", true)
-		elseif player:GetAttribute("Camera") == gear.Id then
-			action.Text = "✅ EQUIPPED"
-			action.BackgroundColor3 = CARD_DISABLED
-			action:SetAttribute("Disabled", true)
-		elseif player:GetAttribute("Owns_" .. gear.Id) then
-			action.Text = "EQUIP"
-			action.BackgroundColor3 = Color3.fromRGB(80, 150, 255)
-			action:SetAttribute("Disabled", false)
-		else
-			action.Text = "$" .. fmt(gear.Price)
-			action.BackgroundColor3 = money >= gear.Price and BUY_GREEN or Color3.fromRGB(230, 90, 90)
-			action:SetAttribute("Disabled", false)
-		end
-	end
+	refreshGearButtons()
 	for _, pass in Config.GamePasses do
 		local action = passButtons[pass.Key]
 		if player:GetAttribute("Pass_" .. pass.Key) then
@@ -1612,60 +1683,322 @@ local function openShop()
 		return
 	end
 	shopStatus.Text = ""
+	showCategory(currentCategory)
 	refreshShop()
-	selectTab("Gear")
+	selectTab(currentTab)
 	showModal(shopModal)
 	R.ShopOpened:FireServer()
 end
 
--- 🛒 SHOP button (task box ke upar): chaukor icon + neeche naam
-local shopButtonHolder = autoScale(create("Frame", {
+---------------------------------------------------------------------
+-- 📋 TASKS: Era progress, current task, milestones (CLAIM rewards)
+---------------------------------------------------------------------
+
+local tasksModal = newModal(660, 540, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
+tasksModal:FindFirstChildOfClass("UIStroke").Color = OUTLINE
+tasksModal:FindFirstChildOfClass("UIStroke").Thickness = 4
+closeButton(tasksModal)
+bigTitle(tasksModal, "📋 Creator Tasks!", Color3.fromRGB(130, 220, 255), Color3.fromRGB(40, 120, 255))
+
+local tasksStatus = outlined(label({
+	Font = THEME.TitleFont,
+	Size = UDim2.new(1, -40, 0, 26),
+	Position = UDim2.new(0, 20, 1, -36),
+	MaxTextSize = 20,
+	Parent = tasksModal,
+}), 2)
+local tasksScroll = scrollArea(tasksModal, 44)
+tasksScroll.Visible = true
+
+local function progressBar(parent, position, size)
+	local back = create("Frame", {
+		Size = size,
+		Position = position,
+		BackgroundColor3 = Color3.fromRGB(30, 30, 40),
+		BackgroundTransparency = 0.3,
+		Parent = parent,
+	}, { corner(10) })
+	strokeBorder(back, 2)
+	local fill = create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(120, 240, 90), Parent = back }, { corner(10) })
+	local text = outlined(label({ Font = THEME.TitleFont, Size = UDim2.fromScale(1, 1), MaxTextSize = 16, ZIndex = 2, Parent = back }), 2)
+	return fill, text
+end
+
+-- Era card
+local eraCard = create("Frame", {
+	LayoutOrder = 1,
+	Size = UDim2.new(1, -16, 0, 132),
+	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+	Parent = tasksScroll,
+}, {
+	corner(18),
+	create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(170, 110, 255), Color3.fromRGB(90, 40, 200)), Rotation = 90 }),
+})
+strokeBorder(eraCard)
+label({ Text = "🏆", Rotation = -8, Size = UDim2.fromOffset(90, 90), Position = UDim2.fromOffset(14, 20), MaxTextSize = 70, Parent = eraCard })
+local eraName = outlined(label({
+	Font = THEME.TitleFont,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.new(1, -130, 0, 36),
+	Position = UDim2.fromOffset(116, 10),
+	MaxTextSize = 30,
+	Parent = eraCard,
+}), 3)
+local eraFill, eraText = progressBar(eraCard, UDim2.fromOffset(116, 54), UDim2.new(1, -136, 0, 26))
+local eraReward = outlined(label({
+	Font = THEME.TitleFont,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.new(1, -130, 0, 24),
+	Position = UDim2.fromOffset(116, 92),
+	MaxTextSize = 18,
+	Parent = eraCard,
+}), 2)
+
+-- Current task card
+local currentCard = create("Frame", {
+	LayoutOrder = 2,
+	Size = UDim2.new(1, -16, 0, 96),
+	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+	Parent = tasksScroll,
+}, {
+	corner(18),
+	create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 220, 90), Color3.fromRGB(240, 150, 20)), Rotation = 90 }),
+})
+strokeBorder(currentCard)
+label({ Text = "📌", Rotation = -8, Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(20, 13), MaxTextSize = 56, Parent = currentCard })
+local currentHeader = outlined(label({
+	Font = THEME.TitleFont,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.new(1, -130, 0, 26),
+	Position = UDim2.fromOffset(110, 10),
+	MaxTextSize = 22,
+	Parent = currentCard,
+}), 2.5)
+local currentText = outlined(label({
+	Font = THEME.TitleFont,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	Size = UDim2.new(1, -130, 0, 48),
+	Position = UDim2.fromOffset(110, 40),
+	MaxTextSize = 19,
+	Parent = currentCard,
+}), 2)
+
+-- Milestones
+local milestoneWidgets = {}
+for index, milestone in Config.Milestones do
+	local cardFrame = create("Frame", {
+		LayoutOrder = 10 + index,
+		Size = UDim2.new(1, -16, 0, 92),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Parent = tasksScroll,
+	}, {
+		corner(16),
+		create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(110, 200, 255), Color3.fromRGB(40, 120, 230)), Rotation = 90 }),
+	})
+	strokeBorder(cardFrame)
+	label({ Text = milestone.Emoji, Rotation = -8, Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(14, 14), MaxTextSize = 50, Parent = cardFrame })
+	outlined(label({
+		Text = milestone.Text,
+		Font = THEME.TitleFont,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -280, 0, 28),
+		Position = UDim2.fromOffset(90, 10),
+		MaxTextSize = 22,
+		Parent = cardFrame,
+	}), 2.5)
+	local fill, text = progressBar(cardFrame, UDim2.fromOffset(90, 48), UDim2.new(1, -280, 0, 24))
+	local action = button({
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(160, 56),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Color = BUY_GREEN,
+		MaxTextSize = 22,
+		Radius = 12,
+		Parent = cardFrame,
+	}, function()
+		local ok, success, message = pcall(function()
+			return R.ClaimMilestone:InvokeServer(milestone.Id)
+		end)
+		if ok then
+			tasksStatus.TextColor3 = success and Color3.fromRGB(120, 240, 120) or Color3.fromRGB(255, 110, 110)
+			tasksStatus.Text = tostring(message or "")
+		end
+	end)
+	action.TextStrokeTransparency = 0
+	strokeBorder(action)
+	milestoneWidgets[milestone.Id] = { Card = cardFrame, Fill = fill, Text = text, Button = action }
+end
+
+local function currentTaskInfo()
+	local step = player:GetAttribute("TutorialStep") or 1
+	local stepInfo = TUTORIAL[step]
+	if stepInfo then
+		return ("📌 TASK %d / %d"):format(step, #TUTORIAL), stepInfo.Text
+	end
+	local era = player:GetAttribute("Era") or 1
+	if era > Config.LastPlayableEra then
+		return "🎯 NEXT GOAL", "🎉 Era 1 complete! The City opens in the next update."
+	end
+	-- Sabse sasta agla upgrade suggest karo
+	local best
+	for _, category in Config.GearCategories do
+		local equipped = Config.GetGear(player:GetAttribute("Equip_" .. category.Id) or "")
+		local nextItem = equipped and Config.GetGear(category.Id .. "_" .. (equipped.Tier + 1))
+		if nextItem and not player:GetAttribute("Owns_" .. nextItem.Id) and (not best or nextItem.Price < best.Price) then
+			best = nextItem
+		end
+	end
+	if best then
+		return "🎯 NEXT GOAL", ("Save $%s for %s %s (%s)"):format(fmt(best.Price), best.Emoji, best.Name, Config.GearBonusText(best))
+	end
+	return "🎯 NEXT GOAL", ("Reach %s subscribers to finish Era %d!"):format(fmt(Config.Eras[era].Goal), era)
+end
+
+-- Kitne milestones claim karne ke liye ready hain
+local function claimableCount()
+	local count = 0
+	for _, milestone in Config.Milestones do
+		if not player:GetAttribute("Claimed_" .. milestone.Id) and (player:GetAttribute(milestone.Stat) or 0) >= milestone.Goal then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function refreshTasks()
+	local era = player:GetAttribute("Era") or 1
+	local subs = player:GetAttribute("Subscribers") or 0
+	local shownEra = math.min(era, Config.LastPlayableEra)
+	local info = Config.Eras[shownEra]
+	if era > Config.LastPlayableEra then
+		eraName.Text = ("✅ ERA %d · %s"):format(shownEra, info.Name:upper())
+		eraFill.Size = UDim2.fromScale(1, 1)
+		eraText.Text = "COMPLETE!"
+		eraReward.Text = "🏙️ The City opens in the next update!"
+	else
+		eraName.Text = ("ERA %d · %s"):format(shownEra, info.Name:upper())
+		eraFill.Size = UDim2.fromScale(math.clamp(subs / info.Goal, 0, 1), 1)
+		eraText.Text = ("%s / %s subscribers"):format(fmt(subs), fmt(info.Goal))
+		eraReward.Text = "🔓 Reward: The City (Era 2)"
+	end
+
+	local header, text = currentTaskInfo()
+	currentHeader.Text = header
+	currentText.Text = text
+
+	for _, milestone in Config.Milestones do
+		local widget = milestoneWidgets[milestone.Id]
+		local value = player:GetAttribute(milestone.Stat) or 0
+		local claimed = player:GetAttribute("Claimed_" .. milestone.Id)
+		widget.Fill.Size = UDim2.fromScale(math.clamp(value / milestone.Goal, 0, 1), 1)
+		widget.Text.Text = ("%s / %s"):format(fmt(math.min(value, milestone.Goal)), fmt(milestone.Goal))
+		if claimed then
+			widget.Button.Text = "✅ CLAIMED"
+			widget.Button.BackgroundColor3 = CARD_DISABLED
+			widget.Button:SetAttribute("Disabled", true)
+			widget.Card.LayoutOrder = 100 + table.find(Config.Milestones, milestone)
+		elseif value >= milestone.Goal then
+			widget.Button.Text = "🎁 CLAIM $" .. fmt(milestone.Reward)
+			widget.Button.BackgroundColor3 = BUY_GREEN
+			widget.Button:SetAttribute("Disabled", false)
+			widget.Card.LayoutOrder = 5
+		else
+			widget.Button.Text = "💵 $" .. fmt(milestone.Reward)
+			widget.Button.BackgroundColor3 = Color3.fromRGB(110, 110, 120)
+			widget.Button:SetAttribute("Disabled", true)
+			widget.Card.LayoutOrder = 10 + table.find(Config.Milestones, milestone)
+		end
+	end
+end
+
+local function openTasks()
+	if tasksModal.Visible then
+		hideModal(tasksModal)
+		return
+	end
+	tasksStatus.Text = ""
+	refreshTasks()
+	tasksScroll.CanvasPosition = Vector2.zero
+	showModal(tasksModal)
+end
+
+---------------------------------------------------------------------
+-- Left side: SHOP + TASKS icon buttons (chaukor icon + neeche naam)
+---------------------------------------------------------------------
+
+local sideButtons = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 14, 0.55, -104),
-	Size = UDim2.fromOffset(80, 96),
+	Position = UDim2.new(0, 14, 0.45, 0),
+	Size = UDim2.fromOffset(84, 2 * 100 + 8),
 	BackgroundTransparency = 1,
 	Parent = gui,
+}, {
+	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 }))
-local shopGlow = create("Frame", {
-	Size = UDim2.fromOffset(80, 80),
-	BackgroundTransparency = 1,
-	Parent = shopButtonHolder,
-}, { corner(20) })
-local shopButtonStroke = create("UIStroke", {
-	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	Color = THEME.Gold,
-	Thickness = 5,
-	Transparency = 1,
-	Parent = shopGlow,
-})
-local shopButton = button({
-	Text = "🛒",
-	Size = UDim2.fromOffset(72, 72),
-	Position = UDim2.fromOffset(4, 4),
-	Color = Color3.fromRGB(255, 255, 255),
-	MaxTextSize = 48,
-	Radius = 18,
-	Parent = shopButtonHolder,
-}, openShop)
-create("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(255, 90, 90), Color3.fromRGB(200, 20, 40)),
-	Rotation = 90,
-	Parent = shopButton,
-})
-create("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = shopButton })
-outlined(label({
-	Text = "SHOP",
-	Font = THEME.TitleFont,
-	Size = UDim2.fromOffset(80, 22),
-	Position = UDim2.fromOffset(0, 76),
-	MaxTextSize = 20,
-	Parent = shopButtonHolder,
-}), 2.5)
-local shopPulse = TweenService:Create(
-	shopButtonStroke,
-	TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-	{ Transparency = 0 }
-)
+
+local function iconButton(order, emoji, caption, color1, color2, onClick)
+	local holder = create("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(84, 100), BackgroundTransparency = 1, Parent = sideButtons })
+	local glow = create("Frame", { Size = UDim2.fromOffset(84, 84), BackgroundTransparency = 1, Parent = holder }, { corner(22) })
+	local glowStroke = create("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = THEME.Gold,
+		Thickness = 5,
+		Transparency = 1,
+		Parent = glow,
+	})
+	local btn = button({
+		Text = emoji,
+		Size = UDim2.fromOffset(76, 76),
+		Position = UDim2.fromOffset(4, 4),
+		Color = Color3.fromRGB(255, 255, 255),
+		MaxTextSize = 50,
+		Radius = 20,
+		Parent = holder,
+	}, onClick)
+	create("UIGradient", { Color = ColorSequence.new(color1, color2), Rotation = 90, Parent = btn })
+	strokeBorder(btn)
+	outlined(label({
+		Text = caption,
+		Font = THEME.TitleFont,
+		Size = UDim2.fromOffset(84, 22),
+		Position = UDim2.fromOffset(0, 79),
+		MaxTextSize = 20,
+		Parent = holder,
+	}), 2.5)
+	-- Red badge (jaise notification)
+	local badge = create("Frame", {
+		Size = UDim2.fromOffset(28, 28),
+		Position = UDim2.fromOffset(62, -6),
+		BackgroundColor3 = Color3.fromRGB(240, 40, 50),
+		Visible = false,
+		ZIndex = 4,
+		Parent = holder,
+	}, { corner(14) })
+	strokeBorder(badge, 2)
+	local badgeText = label({ Font = THEME.TitleFont, Size = UDim2.fromScale(1, 1), MaxTextSize = 16, ZIndex = 5, Parent = badge })
+	local pulse = TweenService:Create(
+		glowStroke,
+		TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Transparency = 0 }
+	)
+	return {
+		Badge = badge,
+		BadgeText = badgeText,
+		SetPulse = function(on)
+			if on then
+				pulse:Play()
+			else
+				pulse:Cancel()
+				glowStroke.Transparency = 1
+			end
+		end,
+	}
+end
+
+local shopIcon = iconButton(1, "🛒", "SHOP", Color3.fromRGB(255, 90, 90), Color3.fromRGB(200, 20, 40), openShop)
+local tasksIcon = iconButton(2, "📋", "TASKS", Color3.fromRGB(110, 200, 255), Color3.fromRGB(30, 110, 230), openTasks)
 
 ---------------------------------------------------------------------
 -- Tutorial marker: chhota gol transparent marker + patli halki line + distance
@@ -1773,9 +2106,30 @@ end)
 
 ---------------------------------------------------------------------
 -- Room mein player ka apna gear (sirf isi player ko dikhta hai)
+--   • Bed/Desk/Chair/PC/Monitor/Keyboard/Mouse: rang aur material level ke hisaab se
+--   • Camera (desk pe), Stand (tripod), Lights (ring light), Mic: naye models
+--   • Brainrot levels: upar 🧠 tairta hai, ULTRA BRAINROT: rainbow chamakta hai 🌈
 ---------------------------------------------------------------------
 
+local STYLE_PARTS = {
+	Bed = { "BedFrame", "Blanket" },
+	Desk = { "DeskTop" },
+	Chair = { "GamingChairSeat", "GamingChairBack" },
+	PC = { "PCTower" },
+	Monitor = { "PCStation", "MonitorStand" },
+	Keyboard = { "Keyboard" },
+	Mouse = { "Mouse" },
+}
+
+local originals = {} -- [part] = { Color, Material } (NOOB level pe wapas lane ke liye)
+local rainbowParts = {}
 local gearFolder
+
+local function equippedTier(categoryId)
+	local item = Config.GetGear(player:GetAttribute("Equip_" .. categoryId) or "")
+	return item and item.Tier or 1
+end
+
 local function localPart(props)
 	props.Anchored = true
 	props.CanCollide = false
@@ -1795,10 +2149,80 @@ local function localPart(props)
 	return p
 end
 
+local function tierColor(tier, fallback)
+	local info = Config.Tiers[tier]
+	if tier <= 3 then
+		return fallback
+	end
+	return info.Color
+end
+
+local function brainrotTag(part, tier)
+	if not Config.Tiers[tier].Brainrot then
+		return
+	end
+	local tag = create("BillboardGui", {
+		Adornee = part,
+		Size = UDim2.fromOffset(34, 34),
+		StudsOffset = Vector3.new(0, part.Size.Y / 2 + 1.2, 0),
+		AlwaysOnTop = false,
+		LightInfluence = 0,
+		MaxDistance = 60,
+		Parent = gearFolder,
+	})
+	label({ Text = "🧠", Size = UDim2.fromScale(1, 1), MaxTextSize = 28, Parent = tag })
+	TweenService:Create(
+		tag,
+		TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ StudsOffset = Vector3.new(0, part.Size.Y / 2 + 1.7, 0) }
+	):Play()
+end
+
+local function restyle(map)
+	for categoryId, partNames in STYLE_PARTS do
+		local tier = equippedTier(categoryId)
+		local info = Config.Tiers[tier]
+		for index, partName in partNames do
+			local part = map:FindFirstChild(partName)
+			if part then
+				originals[part] = originals[part] or { Color = part.Color, Material = part.Material }
+				if tier == 1 then
+					part.Color = originals[part].Color
+					part.Material = originals[part].Material
+				else
+					part.Color = tier == 2 and info.Color or (tier == 3 and Color3.fromRGB(35, 35, 45) or info.Color)
+					part.Material = tier <= 3 and Enum.Material.SmoothPlastic or info.Material
+					-- Monitor ka stand aur bed ka blanket thoda alag rang
+					if index > 1 and tier >= 4 then
+						part.Color = info.Color:Lerp(Color3.new(1, 1, 1), 0.3)
+					end
+					if info.Rainbow then
+						table.insert(rainbowParts, part)
+					end
+				end
+				if index == 1 then
+					brainrotTag(part, tier)
+				end
+			end
+		end
+	end
+	-- PC ki glow strip
+	local glow = map:FindFirstChild("PCGlow")
+	if glow then
+		local tier = equippedTier("PC")
+		glow.Color = tier >= 4 and Config.Tiers[tier].Color or Color3.fromRGB(80, 200, 255)
+		glow.Transparency = tier == 1 and 1 or 0
+		if Config.Tiers[tier].Rainbow then
+			table.insert(rainbowParts, glow)
+		end
+	end
+end
+
 local function rebuildGear()
 	if gearFolder then
 		gearFolder:Destroy()
 	end
+	rainbowParts = {}
 	local map = workspace:FindFirstChild("Bedroom")
 	local desk = map and map:FindFirstChild("CameraDesk")
 	if not desk then
@@ -1806,18 +2230,36 @@ local function rebuildGear()
 	end
 	gearFolder = create("Folder", { Name = "MyGear", Parent = workspace })
 	local floorY = 1
-	local dark = Color3.fromRGB(30, 30, 30)
+	local dark = Color3.fromRGB(30, 30, 35)
+	local deskTop = desk.Position.Y + desk.Size.Y / 2
 
-	-- Desk pe camera (jab haath mein nahi hai)
+	restyle(map)
+
+	-- 📷 Camera (desk pe, jab haath mein nahi hai)
+	local cameraTier = equippedTier("Camera")
+	local standTier = equippedTier("Stand")
+	local baseY = deskTop
+	if standTier == 1 then
+		-- Stack of books
+		local bookColors = { Color3.fromRGB(200, 60, 60), Color3.fromRGB(60, 120, 200), Color3.fromRGB(240, 190, 60) }
+		for i, color in bookColors do
+			localPart({ Size = Vector3.new(1.6, 0.3, 2.2), Position = Vector3.new(desk.Position.X, deskTop + 0.15 + (i - 1) * 0.3, desk.Position.Z + 1.2), Color = color })
+		end
+		baseY = deskTop + 0.9
+	end
 	if not player:GetAttribute("HoldingCamera") then
-		local model = Config.CameraModels[player:GetAttribute("Camera")] or Config.CameraModels.Phone
-		local top = desk.Position.Y + desk.Size.Y / 2
+		local model = Config.CameraModel(cameraTier)
+		local z = desk.Position.Z + (standTier == 1 and 1.2 or 0)
 		local cameraPart = localPart({
 			Size = model.Size,
-			CFrame = CFrame.new(desk.Position.X, top + model.Size.Y / 2, desk.Position.Z) * CFrame.Angles(0, math.rad(-90), 0),
+			CFrame = CFrame.new(desk.Position.X, baseY + model.Size.Y / 2, z) * CFrame.Angles(0, math.rad(-90), 0),
 			Color = model.Color,
+			Material = model.Material,
 		})
-		if player:GetAttribute("Camera") ~= "Phone" then
+		if Config.Tiers[cameraTier].Rainbow then
+			table.insert(rainbowParts, cameraPart)
+		end
+		if cameraTier > 1 then
 			localPart({
 				Shape = Enum.PartType.Cylinder,
 				Size = Vector3.new(0.25, model.Size.Y * 0.6, model.Size.Y * 0.6),
@@ -1826,37 +2268,84 @@ local function rebuildGear()
 				Color = Color3.fromRGB(40, 90, 160),
 			})
 		end
+		brainrotTag(cameraPart, cameraTier)
 	end
 
-	-- Tripod (room decor, kharidne ke baad)
-	if player:GetAttribute("Owns_Tripod") then
+	-- 📐 Stand (level 2+): tripod room mein
+	if standTier >= 2 then
 		local x, z = -11.5, 12.5
-		local top = Vector3.new(x, floorY + 4, z)
+		local color = tierColor(standTier, dark)
+		local material = standTier >= 5 and Config.Tiers[standTier].Material or Enum.Material.SmoothPlastic
+		local height = 3.5 + standTier * 0.3
+		local top = Vector3.new(x, floorY + height, z)
 		for i = 0, 2 do
 			local angle = math.rad(i * 120)
 			local foot = Vector3.new(x + math.cos(angle) * 1.2, floorY, z + math.sin(angle) * 1.2)
-			-- leg ki lambai Z axis pe, lookAt se foot se top ki taraf ghoomti hai
-			localPart({ Size = Vector3.new(0.15, 0.15, (top - foot).Magnitude), CFrame = CFrame.lookAt((foot + top) / 2, top), Color = dark })
+			local leg = localPart({ Size = Vector3.new(0.15, 0.15, (top - foot).Magnitude), CFrame = CFrame.lookAt((foot + top) / 2, top), Color = color, Material = material })
+			if Config.Tiers[standTier].Rainbow then
+				table.insert(rainbowParts, leg)
+			end
 		end
-		localPart({ Size = Vector3.new(0.25, 2, 0.25), Position = Vector3.new(x, floorY + 4.5, z), Color = dark })
-		localPart({ Size = Vector3.new(0.8, 0.2, 0.8), Position = Vector3.new(x, floorY + 5.6, z), Color = dark })
+		local head = localPart({ Size = Vector3.new(0.9, 0.25, 0.9), Position = top + Vector3.new(0, 0.2, 0), Color = color, Material = material })
+		brainrotTag(head, standTier)
 	end
 
-	-- Ring light (room decor, kharidne ke baad)
-	if player:GetAttribute("Owns_RingLight") then
+	-- 💡 Lights (level 2+): ring light / softbox
+	local lightTier = equippedTier("Lights")
+	if lightTier >= 2 then
 		local x, z = -12.5, 2.5
+		local info = Config.Tiers[lightTier]
+		local glowColor = lightTier <= 5 and Color3.fromRGB(255, 255, 255) or info.Color
 		localPart({ Size = Vector3.new(1.6, 0.2, 1.6), Position = Vector3.new(x, floorY + 0.1, z), Color = dark })
 		localPart({ Size = Vector3.new(0.2, 6, 0.2), Position = Vector3.new(x, floorY + 3.1, z), Color = dark })
+		local size = 2.2 + lightTier * 0.25
 		local ring = localPart({
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.2, 3, 3),
-			Position = Vector3.new(x, floorY + 7.4, z),
+			Size = Vector3.new(0.2, size, size),
+			Position = Vector3.new(x, floorY + 6.4 + size / 2, z),
 			Material = Enum.Material.Neon,
-			Color = Color3.fromRGB(255, 255, 255),
+			Color = glowColor,
 		})
-		create("PointLight", { Brightness = 1.2, Range = 14, Parent = ring })
+		create("PointLight", { Brightness = 0.8 + lightTier * 0.15, Range = 10 + lightTier * 1.5, Color = glowColor, Parent = ring })
+		if info.Rainbow then
+			table.insert(rainbowParts, ring)
+		end
+		brainrotTag(ring, lightTier)
+	end
+
+	-- 🎤 Mic (level 2+): PC desk pe
+	local micTier = equippedTier("Mic")
+	if micTier >= 2 then
+		local x, z = 5.6, -13.8
+		local top = 4.6
+		local color = tierColor(micTier, Color3.fromRGB(25, 25, 30))
+		local material = micTier >= 5 and Config.Tiers[micTier].Material or Enum.Material.SmoothPlastic
+		localPart({ Size = Vector3.new(1, 0.15, 1), Position = Vector3.new(x, top + 0.08, z), Color = dark })
+		localPart({ Size = Vector3.new(0.12, 1.4, 0.12), Position = Vector3.new(x, top + 0.8, z), Color = dark })
+		local head = localPart({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1, 1, 1) * (0.55 + micTier * 0.06),
+			Position = Vector3.new(x, top + 1.8, z),
+			Color = color,
+			Material = material,
+		})
+		if Config.Tiers[micTier].Rainbow then
+			table.insert(rainbowParts, head)
+		end
+		brainrotTag(head, micTier)
 	end
 end
+
+-- 🌈 ULTRA BRAINROT: rang ghoomte rehte hain
+RunService.Heartbeat:Connect(function()
+	if #rainbowParts == 0 then
+		return
+	end
+	local hue = (os.clock() * 0.25) % 1
+	for i, part in rainbowParts do
+		part.Color = Color3.fromHSV((hue + i * 0.07) % 1, 0.9, 1)
+	end
+end)
 
 task.spawn(function()
 	workspace:WaitForChild("Bedroom"):WaitForChild("CameraDesk")
@@ -1864,13 +2353,13 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
--- PC se udte hue gains: +12 👀  +3 👥  +$6 💰
+-- PC se udte hue gains: chhote saaf pills  (+12 👀  +3 👥  +$6)
 ---------------------------------------------------------------------
 
 local FLOATERS = {
-	Views = { Prefix = "+", Suffix = " 👀", X = -1.6 },
+	Views = { Prefix = "+", Suffix = " 👀", X = -1.4 },
 	Subscribers = { Prefix = "+", Suffix = " 👥", X = 0 },
-	Money = { Prefix = "+$", Suffix = " 💰", X = 1.6 },
+	Money = { Prefix = "+$", Suffix = "", X = 1.4 },
 }
 
 local lastValues = {}
@@ -1885,33 +2374,39 @@ local function spawnFloater(field, amount)
 		return
 	end
 	local info = FLOATERS[field]
-	local startOffset = Vector3.new(info.X + rng:NextNumber(-0.4, 0.4), 1.6, 0.6)
+	local startOffset = Vector3.new(info.X + rng:NextNumber(-0.25, 0.25), 1.9, 0.4)
 	local billboard = create("BillboardGui", {
 		Adornee = pc,
-		Size = UDim2.fromOffset(140, 40),
+		Size = UDim2.fromOffset(84, 24),
 		StudsOffset = startOffset,
 		AlwaysOnTop = true,
 		LightInfluence = 0,
-		MaxDistance = 80,
+		MaxDistance = 70,
 		Parent = gui,
 	})
+	local pill = create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(15, 15, 25),
+		BackgroundTransparency = 0.3,
+		Parent = billboard,
+	}, { corner(12) })
 	local text = label({
 		Text = info.Prefix .. fmt(amount) .. info.Suffix,
 		Font = THEME.TitleFont,
 		TextColor3 = STAT_COLORS[field],
-		TextStrokeTransparency = 0.2,
-		TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
-		Size = UDim2.fromScale(1, 1),
-		MaxTextSize = 30,
-		Parent = billboard,
+		Size = UDim2.new(1, -8, 1, -4),
+		Position = UDim2.fromOffset(4, 2),
+		MaxTextSize = 15,
+		Parent = pill,
 	})
-	local scale = create("UIScale", { Scale = 0.4, Parent = text })
-	tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-	tween(billboard, 1.6, { StudsOffset = startOffset + Vector3.new(0, 4, 0) })
-	task.delay(0.9, function()
-		tween(text, 0.7, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	local scale = create("UIScale", { Scale = 0.5, Parent = pill })
+	tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+	tween(billboard, 1.3, { StudsOffset = startOffset + Vector3.new(0, 2.4, 0) })
+	task.delay(0.8, function()
+		tween(pill, 0.45, { BackgroundTransparency = 1 })
+		tween(text, 0.45, { TextTransparency = 1 })
 	end)
-	task.delay(1.7, function()
+	task.delay(1.35, function()
 		billboard:Destroy()
 	end)
 end
@@ -1920,41 +2415,29 @@ end
 -- HUD refresh
 ---------------------------------------------------------------------
 
-local function nextGoalText()
-	local era = player:GetAttribute("Era") or 1
-	if era > Config.LastPlayableEra then
-		return "🎉 Era 1 complete! The City opens in the next update."
-	end
-	for _, gear in Config.Gear do
-		if not player:GetAttribute("Owns_" .. gear.Id) then
-			return ("Save $%s for a %s %s (%s)"):format(fmt(gear.Price), gear.Emoji, gear.Name, Config.GearBonusText(gear))
-		end
-	end
-	return ("Reach %s subscribers to finish Era %d!"):format(fmt(Config.Eras[era].Goal), era)
-end
+local lastTutorialStep = player:GetAttribute("TutorialStep") or 1
 
 local function updateTask()
 	local step = player:GetAttribute("TutorialStep") or 1
 	local stepInfo = TUTORIAL[step]
-	if step == 5 then
-		shopPulse:Play()
-	else
-		shopPulse:Cancel()
-		shopButtonStroke.Transparency = 1
+	shopIcon.SetPulse(step == 5)
+	local target = stepInfo and stepInfo.Target or nil
+	if arrow.Target ~= target then
+		task.spawn(setArrow, target)
 	end
-	if stepInfo then
-		taskHeader.Text = ("📌 TASK %d / %d"):format(step, #TUTORIAL)
-		taskText.Text = stepInfo.Text
-		if arrow.Target ~= stepInfo.Target then
-			task.spawn(setArrow, stepInfo.Target)
-		end
-	else
-		taskHeader.Text = "🎯 NEXT GOAL"
-		taskText.Text = nextGoalText()
-		if arrow.Target then
-			setArrow(nil)
+	if step ~= lastTutorialStep then
+		lastTutorialStep = step
+		if stepInfo then
+			toast(("📌 TASK %d/%d: %s"):format(step, #TUTORIAL, stepInfo.Text), "info")
+		else
+			toast("🎉 Tutorial complete! Check 📋 TASKS for goals & rewards", "era")
 		end
 	end
+	-- TASKS button pe red badge: tutorial chal raha ho ya reward claim karna ho
+	local claimable = claimableCount()
+	tasksIcon.Badge.Visible = claimable > 0 or stepInfo ~= nil
+	tasksIcon.BadgeText.Text = claimable > 0 and tostring(claimable) or "!"
+	tasksIcon.SetPulse(claimable > 0)
 end
 
 local function updateCounter()
@@ -1967,29 +2450,18 @@ local function updateCounter()
 end
 
 local function updateHud()
-	local era = player:GetAttribute("Era") or 1
-	local subs = player:GetAttribute("Subscribers") or 0
-	statWidgets.Subscribers.Value.Text = fmt(subs)
+	statWidgets.Subscribers.Value.Text = fmt(player:GetAttribute("Subscribers") or 0)
 	statWidgets.Money.Value.Text = "$" .. fmt(player:GetAttribute("Money") or 0)
 	statWidgets.Views.Value.Text = fmt(player:GetAttribute("Views") or 0)
-
-	local shownEra = math.min(era, Config.LastPlayableEra)
-	local info = Config.Eras[shownEra]
-	if era > Config.LastPlayableEra then
-		eraTitle.Text = ("✅ ERA %d COMPLETE · %s"):format(shownEra, info.Name:upper())
-		barText.Text = "More eras coming soon!"
-		tween(barFill, 0.4, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = THEME.Gold })
-	else
-		eraTitle.Text = ("ERA %d · %s"):format(shownEra, info.Name:upper())
-		barText.Text = ("%s / %s subscribers"):format(fmt(subs), fmt(info.Goal))
-		tween(barFill, 0.4, { Size = UDim2.fromScale(math.clamp(subs / info.Goal, 0, 1), 1) })
-	end
 
 	recordHolder.Visible = player:GetAttribute("HoldingCamera") == true and not recording.Active
 	updateTask()
 	updateCounter()
 	if shopModal.Visible then
 		refreshShop()
+	end
+	if tasksModal.Visible then
+		refreshTasks()
 	end
 	if computer.Visible and pages.ViewTube.Visible then
 		refreshChannelCard()
@@ -2006,7 +2478,7 @@ player.AttributeChanged:Connect(function(name)
 			pulseStat(name)
 		end
 	end
-	if name == "Camera" or name == "HoldingCamera" or name:sub(1, 5) == "Owns_" then
+	if name == "HoldingCamera" or name:sub(1, 6) == "Equip_" then
 		rebuildGear()
 	end
 	updateHud()
@@ -2025,3 +2497,11 @@ R.Notify.OnClientEvent:Connect(toast)
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 updateScale()
 updateHud()
+
+-- Pehli baar: current task batao
+task.delay(1.5, function()
+	local stepInfo = TUTORIAL[player:GetAttribute("TutorialStep") or 1]
+	if stepInfo then
+		toast(("📌 TASK %d/%d: %s"):format(player:GetAttribute("TutorialStep") or 1, #TUTORIAL, stepInfo.Text), "info")
+	end
+end)

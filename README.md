@@ -12,9 +12,10 @@ Poora game plan: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
   - 📷 Camera desk pe E → camera haath mein → 🔴 RECORD (button / R / click) → timing mini-game
   - 💻 PC: boot → desktop → **ViewTube** Studio → Upload → thumbnail + title → Publish → progress
   - 👀 Views/subs/money PC se udte hue aate hain, 4% chance video VIRAL 🚀
-  - 🛒 Gear Shop (SHOP button): Tripod, Webcam, Ring Light, Vlog Camera. Jo kharido wo room mein dikhta hai
-  - 📌 5-step tutorial with marker, phir 🎯 Next Goal
-  - 📊 Stats top-right (Subscribers, Money, Views) + Era progress bar
+  - 🛒 SHOP: 💵 Gear (11 categories × 8 levels, NOOB → ULTRA BRAINROT 🌈, room mein dikhta hai) + 💎 Exclusive (Robux)
+  - 📋 TASKS: Era progress, current task, milestones with CLAIM rewards
+  - 📌 5-step tutorial with marker
+  - 📊 Stats top-right corner (Subscribers, Money, Views)
 
 ## 📁 Files kahan jaati hain
 

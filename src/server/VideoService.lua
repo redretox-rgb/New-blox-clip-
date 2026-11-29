@@ -118,7 +118,8 @@ local function giveCamera(player)
 		old:Destroy()
 	end
 
-	local model = Config.CameraModels[data.Camera] or Config.CameraModels.Phone
+	local cameraItem = Config.GetGear(data.Equipped.Camera) or Config.GetGear("Camera_1")
+	local model = Config.CameraModel(cameraItem.Tier)
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
@@ -129,7 +130,7 @@ local function giveCamera(player)
 	handle.Name = "Handle"
 	handle.Size = model.Size
 	handle.Color = model.Color
-	handle.Material = Enum.Material.SmoothPlastic
+	handle.Material = model.Material
 	handle.CanCollide = false
 	handle.CanQuery = false
 	handle.CanTouch = false
@@ -137,7 +138,7 @@ local function giveCamera(player)
 	handle.Parent = tool
 
 	-- Lens (phone ke alawa)
-	if data.Camera ~= "Phone" then
+	if cameraItem.Tier > 1 then
 		local lens = Instance.new("Part")
 		lens.Name = "Lens"
 		lens.Shape = Enum.PartType.Cylinder
@@ -300,16 +301,16 @@ local function publishVideo(player, option, quality)
 	end
 
 	local v = Config.Video
-	local camera = Config.GetGear(data.Camera) or Config.Gear[1]
-	local accessoryBonus = 1
-	for _, gear in Config.Gear do
-		if gear.Kind == "Accessory" and data.OwnedGear[gear.Id] then
-			accessoryBonus *= gear.Multiplier
+	-- Saare equipped gear ke multipliers
+	local gearBonus = 1
+	for _, gearId in data.Equipped do
+		local item = Config.GetGear(gearId)
+		if item then
+			gearBonus *= item.Multiplier
 		end
 	end
 	local views = v.BaseViews
-		* camera.Multiplier
-		* accessoryBonus
+		* gearBonus
 		* quality
 		* option.Multiplier
 		* (1 + data.Subscribers / v.SubscriberBonusPer)
@@ -437,8 +438,12 @@ local function buyGear(player, gearId)
 	if data.OwnedGear[gearId] then
 		return false, "You already own this!"
 	end
-	if (gear.Era or 1) > data.Era then
-		return false, ("Unlocks in Era %d"):format(gear.Era)
+	-- Level order mein kharidna hai (pehle pichhla level)
+	if gear.Tier > 1 then
+		local previous = Config.GetGear(gear.Category .. "_" .. (gear.Tier - 1))
+		if previous and not data.OwnedGear[previous.Id] then
+			return false, ("🔒 Buy %s first!"):format(previous.Name)
+		end
 	end
 	if data.Money < gear.Price then
 		return false, ("You need $%s more!"):format(fmt(gear.Price - data.Money))
@@ -446,12 +451,12 @@ local function buyGear(player, gearId)
 
 	PlayerData.Increment(player, "Money", -gear.Price)
 	PlayerData.GiveGear(player, gearId)
-	if gear.Kind == "Camera" then
-		PlayerData.Set(player, "Camera", gearId)
+	PlayerData.Equip(player, gear.Category, gearId)
+	if gear.Category == "Camera" then
 		refreshHeldCamera(player)
-		return true, ("%s %s equipped! (%s)"):format(gear.Emoji, gear.Name, Config.GearBonusText(gear))
 	end
-	return true, ("%s %s added to your room! (%s)"):format(gear.Emoji, gear.Name, Config.GearBonusText(gear))
+	local tier = Config.Tiers[gear.Tier]
+	return true, ("%s %s equipped! [%s] %s"):format(gear.Emoji, gear.Name, tier.Name, Config.GearBonusText(gear))
 end
 
 local function equipGear(player, gearId)
@@ -460,12 +465,38 @@ local function equipGear(player, gearId)
 	end
 	local gear = Config.GetGear(gearId)
 	local data = PlayerData.Get(player)
-	if not gear or gear.Kind ~= "Camera" or not data or not data.OwnedGear[gearId] then
+	if not gear or not data or not data.OwnedGear[gearId] then
 		return false, "You don't own this yet"
 	end
-	PlayerData.Set(player, "Camera", gearId)
-	refreshHeldCamera(player)
+	PlayerData.Equip(player, gear.Category, gearId)
+	if gear.Category == "Camera" then
+		refreshHeldCamera(player)
+	end
 	return true, ("%s %s equipped!"):format(gear.Emoji, gear.Name)
+end
+
+---------------------------------------------------------------------
+-- Milestones (Tasks section ka CLAIM button)
+---------------------------------------------------------------------
+
+local function claimMilestone(player, milestoneId)
+	if type(milestoneId) ~= "string" then
+		return false, "Invalid"
+	end
+	local milestone = Config.GetMilestone(milestoneId)
+	local data = PlayerData.Get(player)
+	if not milestone or not data then
+		return false, "Unknown task"
+	end
+	if data.Claimed[milestoneId] then
+		return false, "Already claimed!"
+	end
+	if (data[milestone.Stat] or 0) < milestone.Goal then
+		return false, "Not finished yet! Keep going 💪"
+	end
+	PlayerData.MarkClaimed(player, milestoneId)
+	PlayerData.Increment(player, "Money", milestone.Reward)
+	return true, ("🎁 +$%s claimed!"):format(fmt(milestone.Reward))
 end
 
 ---------------------------------------------------------------------
@@ -495,6 +526,7 @@ function VideoService.Start(remoteTable, stations)
 	remotes.UploadVideo.OnServerInvoke = uploadVideo
 	remotes.BuyGear.OnServerInvoke = buyGear
 	remotes.EquipGear.OnServerInvoke = equipGear
+	remotes.ClaimMilestone.OnServerInvoke = claimMilestone
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do

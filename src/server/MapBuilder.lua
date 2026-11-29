@@ -201,8 +201,11 @@ local function buildBedroom()
 	sign(pc, Enum.NormalId.Back, "💻", Color3.fromRGB(20, 30, 60))
 	part({ Name = "Keyboard", Size = Vector3.new(3, 0.2, 1), Position = Vector3.new(9, 4.7, -13), Color = Color3.fromRGB(30, 30, 30) })
 	part({ Name = "Mouse", Size = Vector3.new(0.5, 0.2, 0.7), Position = Vector3.new(11.3, 4.7, -13), Color = Color3.fromRGB(30, 30, 30) })
-	part({ Name = "ChairSeat", Size = Vector3.new(3, 0.5, 3), Position = Vector3.new(9, 2.75, -10), Color = Color3.fromRGB(200, 40, 60) })
-	part({ Name = "ChairBack", Size = Vector3.new(3, 3, 0.5), Position = Vector3.new(9, 4.75, -8.75), Color = Color3.fromRGB(200, 40, 60) })
+	part({ Name = "GamingChairSeat", Size = Vector3.new(3, 0.5, 3), Position = Vector3.new(9, 2.75, -10), Color = Color3.fromRGB(200, 40, 60) })
+	part({ Name = "GamingChairBack", Size = Vector3.new(3, 3, 0.5), Position = Vector3.new(9, 4.75, -8.75), Color = Color3.fromRGB(200, 40, 60) })
+	-- PC tower (desk ke bagal mein, zameen pe)
+	part({ Name = "PCTower", Size = Vector3.new(1.6, 3.4, 3.2), Position = Vector3.new(15, 2.7, -13.5), Color = Color3.fromRGB(40, 40, 45) })
+	part({ Name = "PCGlow", Size = Vector3.new(1.62, 0.25, 2.6), Position = Vector3.new(15, 3.6, -13.5), Material = Enum.Material.Neon, Color = Color3.fromRGB(80, 200, 255) })
 
 	-- Camera desk (side mein, west wall ke paas). Camera client banata hai.
 	local camDeskColor = Color3.fromRGB(150, 105, 65)
