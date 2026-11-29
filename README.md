@@ -1,0 +1,49 @@
+# 🎬 Viral Life (Roblox)
+
+Ek chhote kamre se shuru karo, apni creator lifestyle chuno, aur duniya ke sabse bade creator bano! 🧠💸
+
+Poora game plan: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
+
+## ✅ Abhi tak kya bana hai
+- 🎬 Welcome Screen
+- 📖 3 Tutorial Slides (Skip ke saath)
+- 🎭 Character Select (6 creators, abhi sirf **Captain Giveaway** playable)
+- 🎲 Quick Start button
+- 💾 Save system (Money, Subscribers, Views, Era, Character) + leaderboard
+- 👋 Returning player ko intro skip, "Welcome back" message
+
+## 📁 Files kahan jaati hain
+
+| Repo file | Roblox Studio mein kahan | Type |
+|---|---|---|
+| `src/shared/Characters.lua` | ReplicatedStorage → Folder **Shared** → **Characters** | ModuleScript |
+| `src/server/PlayerData.lua` | ServerScriptService → Folder **Server** → **PlayerData** | ModuleScript |
+| `src/server/Main.server.lua` | ServerScriptService → Folder **Server** → **Main** | Script |
+| `src/client/IntroUI.client.lua` | StarterPlayer → StarterPlayerScripts → **IntroUI** | LocalScript |
+
+## 🛠️ Studio mein kaise lagayein
+
+### Option A: Copy-paste (beginners ke liye)
+1. GitHub Desktop mein repo **Fetch/Pull** karo, branch `claude/roblox-game-design-a6pe2i` select karo
+2. Roblox Studio kholo → **New → Baseplate**
+3. **Explorer** window kholo (View → Explorer) aur **Properties** bhi (View → Properties)
+4. Upar wali table ke hisaab se Folders aur Scripts banao:
+   - Kisi cheez pe right-click → **Insert Object** → Folder / Script / LocalScript / ModuleScript
+   - Naam **bilkul same** rakho (capital letters bhi), jaise `Shared`, `Characters`
+5. Har script mein VS Code se file ka poora code copy karke paste karo (purana `print("Hello world!")` hata do)
+6. ▶ **Play** dabao!
+
+### Option B: Rojo (auto-sync, pro tareeka)
+1. Rokit install karo, phir repo folder mein: `rokit install`
+2. Studio mein **Rojo plugin** install karo
+3. Repo folder mein: `rojo serve`
+4. Studio → Plugins → Rojo → **Connect**
+
+### 💾 Save system Studio mein test karna
+1. Game ko ek baar **File → Publish to Roblox** karo
+2. **Game Settings → Security → Enable Studio Access to API Services** ON karo
+
+Iske bina bhi game chalega, bas progress save nahi hogi (Output mein warning aayegi).
+
+### 🔁 Intro dobara dekhna hai?
+Character choose karne ke baad intro skip ho jata hai. Dobara dekhna ho to `Main.server.lua` ke data reset karo, ya DataStore name `PlayerData.lua` mein badal do (jaise `_v1` → `_v2`).
