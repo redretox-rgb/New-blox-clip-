@@ -1,26 +1,48 @@
 -- GameUI (LocalScript)
 -- Creator choose karne ke baad ki saari UI:
---   HUD (money/subs/views + Era progress), tutorial tasks + chamakta arrow,
---   recording mini-game, Edit & Upload screen, Gear Shop, live views card, notifications,
---   aur room mein player ka apna gear (phone/webcam, tripod, ring light).
+--   • Stats (top-right): Subscribers, Money, Views
+--   • Era progress bar (top-center) + notifications
+--   • Tutorial task box + marker, SHOP button, RECORD button
+--   • Recording mini-game
+--   • Computer: boot → desktop → ViewTube Studio → upload → publish
+--   • Gear Shop
+--   • Room mein player ka apna gear (desk camera, tripod, ring light)
+--   • PC se udte hue +views / +subs / +money
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Characters = require(Shared:WaitForChild("Characters"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local R = {}
-for _, name in { "Notify", "StartRecording", "SubmitRecording", "OpenEditor", "UploadVideo", "VideoProgress", "ShopOpened", "BuyGear", "EquipGear" } do
+for _, name in {
+	"Notify",
+	"RequestRecording",
+	"StartRecording",
+	"SubmitRecording",
+	"OpenComputer",
+	"GetChannel",
+	"GetUploadOptions",
+	"UploadVideo",
+	"VideoProgress",
+	"ShopOpened",
+	"BuyGear",
+	"EquipGear",
+} do
 	R[name] = Remotes:WaitForChild(name)
 end
 
 local fmt = Config.FormatNumber
 local rng = Random.new()
+local PLATFORM = Config.PlatformName
 
 local THEME = {
 	Panel = Color3.fromRGB(26, 26, 42),
@@ -31,8 +53,20 @@ local THEME = {
 	Good = Color3.fromRGB(40, 200, 110),
 	Gold = Color3.fromRGB(255, 190, 40),
 	Disabled = Color3.fromRGB(80, 80, 95),
+	-- ViewTube (light theme)
+	PageBg = Color3.fromRGB(245, 245, 248),
+	Card = Color3.fromRGB(255, 255, 255),
+	DarkText = Color3.fromRGB(25, 25, 30),
+	GreyText = Color3.fromRGB(110, 110, 120),
+	Brand = Color3.fromRGB(235, 40, 50),
 	TitleFont = Enum.Font.FredokaOne,
 	BodyFont = Enum.Font.GothamBold,
+}
+
+local STAT_COLORS = {
+	Subscribers = Color3.fromRGB(255, 80, 100),
+	Money = Color3.fromRGB(60, 220, 120),
+	Views = Color3.fromRGB(90, 180, 255),
 }
 
 local TOAST_COLORS = {
@@ -43,17 +77,33 @@ local TOAST_COLORS = {
 	era = THEME.Gold,
 }
 
+-- Server ke tutorial steps ke same order mein
 local TUTORIAL = {
-	{ Text = "Go to your camera 📷 and record a video", Target = "CameraStation" },
-	{ Text = "Go to your PC 💻 to edit & upload", Target = "PCStation" },
+	{ Text = "Pick up your camera 📷 from the desk", Target = "CameraDesk" },
+	{ Text = "Press 🔴 RECORD (or R) to film a video", Target = nil },
+	{ Text = "Turn on your PC 💻 and upload on " .. PLATFORM, Target = "PCStation" },
 	{ Text = "Watch the views roll in! 👀", Target = nil },
-	{ Text = "Open the 🛒 SHOP (button on the left) to see what you can earn", Target = nil },
+	{ Text = "Open the 🛒 SHOP to see what you can earn", Target = nil },
 }
 
 -- Creator choose hone tak wait karo (IntroUI pehle chalega)
 while not player:GetAttribute("Character") do
 	player:GetAttributeChangedSignal("Character"):Wait()
 end
+
+-- Roblox ki default player list aur backpack band (hamare apne stats hain, aur camera hamesha haath mein rahe)
+task.spawn(function()
+	for _ = 1, 10 do
+		local ok = pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
 
 ---------------------------------------------------------------------
 -- Helpers
@@ -82,8 +132,8 @@ local function corner(radius)
 	return create("UICorner", { CornerRadius = UDim.new(0, radius or 12) })
 end
 
-local function tween(instance, time, goal)
-	local t = TweenService:Create(instance, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal)
+local function tween(instance, time, goal, style)
+	local t = TweenService:Create(instance, TweenInfo.new(time, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal)
 	t:Play()
 	return t
 end
@@ -111,6 +161,8 @@ local function button(props, onClick)
 	props.Color = nil
 	local maxSize = props.MaxTextSize or 24
 	props.MaxTextSize = nil
+	local radius = props.Radius or 10
+	props.Radius = nil
 	local defaults = {
 		BackgroundColor3 = color,
 		TextColor3 = THEME.Text,
@@ -123,13 +175,13 @@ local function button(props, onClick)
 	end
 	local scale = create("UIScale", { Scale = 1 })
 	local btn = create("TextButton", defaults, {
-		corner(10),
+		corner(radius),
 		scale,
 		create("UITextSizeConstraint", { MaxTextSize = maxSize }),
 		create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 	})
 	btn.MouseEnter:Connect(function()
-		tween(scale, 0.12, { Scale = 1.05 })
+		tween(scale, 0.12, { Scale = 1.04 })
 	end)
 	btn.MouseLeave:Connect(function()
 		tween(scale, 0.12, { Scale = 1 })
@@ -147,11 +199,12 @@ end
 
 local function panel(props)
 	props.BackgroundColor3 = props.BackgroundColor3 or THEME.Panel
-	local frame = create("Frame", props, {
-		corner(16),
+	local radius = props.Radius or 16
+	props.Radius = nil
+	return create("Frame", props, {
+		corner(radius),
 		create("UIStroke", { Color = THEME.PanelLight, Thickness = 2 }),
 	})
-	return frame
 end
 
 ---------------------------------------------------------------------
@@ -179,26 +232,22 @@ local function updateScale()
 		return
 	end
 	local size = camera.ViewportSize
-	local value = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.55, 1)
-	currentScale = value
+	currentScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.55, 1)
 	for _, s in scalers do
-		s.Scale = value
+		s.Scale = currentScale
 	end
 end
 
 ---------------------------------------------------------------------
--- Top: Era progress + stats
+-- Top-center: Era progress
 ---------------------------------------------------------------------
 
-local top = autoScale(create("Frame", {
+local eraPanel = autoScale(panel({
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 6),
-	Size = UDim2.fromOffset(460, 96),
-	BackgroundTransparency = 1,
+	Position = UDim2.new(0.5, 0, 0, 8),
+	Size = UDim2.fromOffset(400, 52),
 	Parent = gui,
 }))
-
-local eraPanel = panel({ Size = UDim2.fromOffset(460, 52), Parent = top })
 local eraTitle = label({
 	Font = THEME.TitleFont,
 	Size = UDim2.new(1, -20, 0, 20),
@@ -224,32 +273,59 @@ local barText = label({
 	Parent = barBack,
 })
 
-local statsRow = create("Frame", {
-	Size = UDim2.fromOffset(460, 36),
-	Position = UDim2.fromOffset(0, 58),
-	BackgroundTransparency = 1,
-	Parent = top,
-}, {
-	create("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		Padding = UDim.new(0, 8),
-	}),
-})
+---------------------------------------------------------------------
+-- Top-right: Stats (ek ke neeche ek)
+---------------------------------------------------------------------
 
-local function statPill()
-	local pill = panel({ Size = UDim2.fromOffset(148, 36), Parent = statsRow })
-	return label({
-		Font = THEME.TitleFont,
-		Size = UDim2.new(1, -12, 1, -8),
-		Position = UDim2.fromOffset(6, 4),
-		MaxTextSize = 20,
-		Parent = pill,
+local statsColumn = autoScale(create("Frame", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -12, 0, 8),
+	Size = UDim2.fromOffset(210, 3 * 54 + 2 * 8),
+	BackgroundTransparency = 1,
+	Parent = gui,
+}, {
+	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+}))
+
+local statWidgets = {}
+local function statCard(order, field, emoji, caption)
+	local card = panel({ LayoutOrder = order, Size = UDim2.fromOffset(210, 54), Parent = statsColumn })
+	create("Frame", {
+		Size = UDim2.new(0, 5, 1, -16),
+		Position = UDim2.fromOffset(8, 8),
+		BackgroundColor3 = STAT_COLORS[field],
+		Parent = card,
+	}, { corner(3) })
+	label({ Text = emoji, Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(18, 8), MaxTextSize = 30, Parent = card })
+	label({
+		Text = caption,
+		TextColor3 = THEME.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -70, 0, 14),
+		Position = UDim2.fromOffset(62, 8),
+		MaxTextSize = 12,
+		Parent = card,
 	})
+	local value = label({
+		Font = THEME.TitleFont,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -70, 0, 26),
+		Position = UDim2.fromOffset(62, 22),
+		MaxTextSize = 24,
+		Parent = card,
+	})
+	local scale = create("UIScale", { Parent = card })
+	statWidgets[field] = { Value = value, Scale = scale }
 end
-local moneyLabel = statPill()
-local subsLabel = statPill()
-local viewsLabel = statPill()
+statCard(1, "Subscribers", "👥", "SUBSCRIBERS")
+statCard(2, "Money", "💰", "MONEY")
+statCard(3, "Views", "👀", "TOTAL VIEWS")
+
+local function pulseStat(field)
+	local widget = statWidgets[field]
+	widget.Scale.Scale = 1.08
+	tween(widget.Scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+end
 
 ---------------------------------------------------------------------
 -- Notifications (toasts)
@@ -257,15 +333,13 @@ local viewsLabel = statPill()
 
 local toastArea = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 110),
+	Position = UDim2.new(0.5, 0, 0, 70),
 	Size = UDim2.fromOffset(520, 220),
 	BackgroundTransparency = 1,
+	ZIndex = 20, -- computer/shop ke upar bhi dikhe
 	Parent = gui,
 }, {
-	create("UIListLayout", {
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		Padding = UDim.new(0, 6),
-	}),
+	create("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6) }),
 }))
 
 local function toast(text, kind)
@@ -289,7 +363,7 @@ local function toast(text, kind)
 end
 
 ---------------------------------------------------------------------
--- Left: Task / Next goal box
+-- Left: Task box
 ---------------------------------------------------------------------
 
 local taskPanel = autoScale(panel({
@@ -317,13 +391,13 @@ local taskText = label({
 })
 
 ---------------------------------------------------------------------
--- Right: live video card
+-- Right: live video card (stats ke neeche)
 ---------------------------------------------------------------------
 
 local videoCard = autoScale(panel({
 	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -12, 0.55, 0),
-	Size = UDim2.fromOffset(280, 96),
+	Position = UDim2.new(1, -12, 0.6, 0),
+	Size = UDim2.fromOffset(260, 96),
 	Visible = false,
 	Parent = gui,
 }))
@@ -369,8 +443,7 @@ R.VideoProgress.OnClientEvent:Connect(function(title, views, total)
 	videoCard.Visible = true
 	videoTitle.Text = '"' .. tostring(title) .. '"'
 	videoViews.Text = ("👀 %s / %s views"):format(fmt(views), fmt(total))
-	local ratio = total > 0 and views / total or 0
-	tween(videoBarFill, 0.4, { Size = UDim2.fromScale(ratio, 1) })
+	tween(videoBarFill, 0.4, { Size = UDim2.fromScale(total > 0 and views / total or 0, 1) })
 	videoHideToken += 1
 	if views >= total then
 		local token = videoHideToken
@@ -387,16 +460,15 @@ end)
 ---------------------------------------------------------------------
 
 local openModal
-local function newModal(width, height)
-	local frame = autoScale(panel({
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.55),
-		Size = UDim2.fromOffset(width, height),
-		Visible = false,
-		ZIndex = 5,
-		Parent = gui,
-	}))
-	return frame
+local function newModal(width, height, props)
+	props = props or {}
+	props.AnchorPoint = Vector2.new(0.5, 0.5)
+	props.Position = UDim2.fromScale(0.5, 0.53)
+	props.Size = UDim2.fromOffset(width, height)
+	props.Visible = false
+	props.ZIndex = 5
+	props.Parent = gui
+	return autoScale(panel(props))
 end
 
 local function showModal(frame)
@@ -417,17 +489,41 @@ local function hideModal(frame)
 	end
 end
 
-local function closeButton(frame)
-	button({
+local function closeButton(frame, onClose)
+	return button({
 		Text = "✕",
 		Size = UDim2.fromOffset(36, 36),
 		Position = UDim2.new(1, -46, 0, 10),
 		Color = THEME.PanelLight,
+		ZIndex = 10,
 		Parent = frame,
-	}, function()
+	}, onClose or function()
 		hideModal(frame)
 	end)
 end
+
+---------------------------------------------------------------------
+-- RECORD button (camera haath mein ho tab dikhta hai)
+---------------------------------------------------------------------
+
+local recordHolder = autoScale(create("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -24),
+	Size = UDim2.fromOffset(220, 58),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = gui,
+}))
+button({
+	Text = "🔴 RECORD  [R]",
+	Size = UDim2.fromScale(1, 1),
+	Color = Color3.fromRGB(220, 30, 50),
+	MaxTextSize = 28,
+	Radius = 29,
+	Parent = recordHolder,
+}, function()
+	R.RequestRecording:FireServer()
+end)
 
 ---------------------------------------------------------------------
 -- Recording mini-game
@@ -435,8 +531,9 @@ end
 
 local recordModal = newModal(540, 300)
 label({
-	Text = "🎥 RECORDING...",
+	Text = "🔴 REC",
 	Font = THEME.TitleFont,
+	TextColor3 = THEME.Accent,
 	Size = UDim2.new(1, -40, 0, 40),
 	Position = UDim2.fromOffset(20, 14),
 	MaxTextSize = 34,
@@ -506,7 +603,6 @@ local function newZone()
 end
 
 local function finishRecording()
-	recording.Active = false
 	shotLabel.Text = "🎬 THAT'S A WRAP!"
 	local ok, success, hits = pcall(function()
 		return R.SubmitRecording:InvokeServer(recording.Hits)
@@ -514,11 +610,12 @@ local function finishRecording()
 	if ok and success then
 		local stars = string.rep("⭐", hits) .. string.rep("☆", Config.Recording.Shots - hits)
 		resultLabel.Text = "Footage quality: " .. stars
-		toast("🎞️ Footage saved! Now go to your PC 💻 to edit", "success")
+		toast("🎞️ Footage saved! Now upload it on your PC 💻", "success")
 	else
 		resultLabel.Text = "⚠️ Recording failed, try again!"
 	end
 	task.wait(1.6)
+	recording.Active = false
 	hideModal(recordModal)
 end
 
@@ -557,8 +654,13 @@ button({
 }, shoot)
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode.Space and recording.Active then
+	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Space and recording.Active then
 		shoot()
+	elseif input.KeyCode == Enum.KeyCode.R and not recording.Active and player:GetAttribute("HoldingCamera") then
+		R.RequestRecording:FireServer()
 	end
 end)
 
@@ -578,117 +680,640 @@ R.StartRecording.OnClientEvent:Connect(function()
 end)
 
 ---------------------------------------------------------------------
--- Edit & Upload
+-- COMPUTER: boot → desktop → ViewTube Studio → upload → publish
 ---------------------------------------------------------------------
 
-local editorModal = newModal(540, 380)
-closeButton(editorModal)
-label({
-	Text = "✂️ EDIT & UPLOAD",
-	Font = THEME.TitleFont,
-	Size = UDim2.new(1, -100, 0, 40),
-	Position = UDim2.fromOffset(50, 14),
-	MaxTextSize = 32,
-	Parent = editorModal,
+local computer = newModal(820, 500, { BackgroundColor3 = Color3.fromRGB(18, 18, 20), Radius = 18 })
+local screen = create("Frame", {
+	Size = UDim2.new(1, -24, 1, -24),
+	Position = UDim2.fromOffset(12, 12),
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	ClipsDescendants = true,
+	Parent = computer,
+}, { corner(10) })
+
+local pages = {}
+local function page(name, color)
+	local frame = create("Frame", {
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = color or Color3.fromRGB(0, 0, 0),
+		Visible = false,
+		Parent = screen,
+	}, { corner(10) })
+	pages[name] = frame
+	return frame
+end
+
+local function showPage(name)
+	for pageName, frame in pages do
+		frame.Visible = pageName == name
+	end
+end
+
+-- 1) Boot
+local bootPage = page("Boot")
+label({ Text = "🎬", Size = UDim2.fromOffset(120, 100), Position = UDim2.new(0.5, -60, 0.28, 0), MaxTextSize = 80, Parent = bootPage })
+label({ Text = "ViewOS", Font = THEME.TitleFont, Size = UDim2.fromOffset(300, 40), Position = UDim2.new(0.5, -150, 0.5, 0), MaxTextSize = 36, Parent = bootPage })
+local bootBarBack = create("Frame", {
+	Size = UDim2.fromOffset(240, 6),
+	Position = UDim2.new(0.5, -120, 0.66, 0),
+	BackgroundColor3 = Color3.fromRGB(50, 50, 55),
+	Parent = bootPage,
+}, { corner(3) })
+local bootBarFill = create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = THEME.Text, Parent = bootBarBack }, { corner(3) })
+
+-- 2) Desktop
+local desktopPage = page("Desktop")
+create("UIGradient", {
+	Color = ColorSequence.new(Color3.fromRGB(70, 40, 150), Color3.fromRGB(20, 110, 190)),
+	Rotation = 35,
+	Parent = desktopPage,
 })
 label({
-	Text = "Pick a title for your video. A good title = more views!",
-	TextColor3 = THEME.Muted,
-	Size = UDim2.new(1, -40, 0, 22),
-	Position = UDim2.fromOffset(20, 58),
-	MaxTextSize = 17,
-	Parent = editorModal,
+	Text = "Good luck, creator! ✨",
+	Font = THEME.TitleFont,
+	TextTransparency = 0.6,
+	Size = UDim2.fromOffset(500, 50),
+	Position = UDim2.new(0.5, -250, 0.42, 0),
+	MaxTextSize = 40,
+	Parent = desktopPage,
+})
+local taskbar = create("Frame", {
+	Size = UDim2.new(1, 0, 0, 40),
+	Position = UDim2.new(0, 0, 1, -40),
+	BackgroundColor3 = Color3.fromRGB(15, 15, 25),
+	BackgroundTransparency = 0.2,
+	Parent = desktopPage,
+})
+local clockLabel = label({
+	Text = "",
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Size = UDim2.fromOffset(120, 24),
+	Position = UDim2.new(1, -132, 0, 8),
+	MaxTextSize = 16,
+	Parent = taskbar,
 })
 
-local editor = { Selected = nil, Busy = false, Buttons = {} }
+local openViewTube -- neeche define hoga
+
+local function desktopIcon(order, emoji, caption, onOpen)
+	local icon = create("TextButton", {
+		Text = "",
+		Size = UDim2.fromOffset(96, 96),
+		Position = UDim2.fromOffset(20, 20 + (order - 1) * 106),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Parent = desktopPage,
+	}, { corner(12) })
+	label({ Text = emoji, Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 6), MaxTextSize = 46, Parent = icon })
+	label({ Text = caption, Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 66), MaxTextSize = 15, Parent = icon })
+	icon.MouseEnter:Connect(function()
+		tween(icon, 0.1, { BackgroundTransparency = 0.8 })
+	end)
+	icon.MouseLeave:Connect(function()
+		tween(icon, 0.1, { BackgroundTransparency = 1 })
+	end)
+	icon.Activated:Connect(onOpen)
+end
+
+local function desktopMessage(text)
+	toast(text, "info")
+end
+
+desktopIcon(1, "▶️", PLATFORM, function()
+	openViewTube()
+end)
+desktopIcon(2, "📁", "My Footage", function()
+	desktopMessage("📁 Your raw footage gets uploaded through " .. PLATFORM .. "!")
+end)
+desktopIcon(3, "🗑️", "Recycle Bin", function()
+	desktopMessage("🗑️ Recycle Bin is empty... for now 😏")
+end)
+
+button({
+	Text = "⏻ Shut Down",
+	Size = UDim2.fromOffset(130, 30),
+	Position = UDim2.fromOffset(6, 5),
+	Color = Color3.fromRGB(200, 40, 50),
+	MaxTextSize = 16,
+	Parent = taskbar,
+}, function()
+	hideModal(computer)
+end)
+
+-- 3) ViewTube (Studio, Upload, Uploading, Done)
+local tubePage = page("ViewTube", THEME.PageBg)
+local tubeHeader = create("Frame", {
+	Size = UDim2.new(1, 0, 0, 50),
+	BackgroundColor3 = THEME.Card,
+	Parent = tubePage,
+}, {
+	create("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = Color3.fromRGB(225, 225, 230), BorderSizePixel = 0 }),
+})
+local logo = create("Frame", {
+	Size = UDim2.fromOffset(40, 28),
+	Position = UDim2.fromOffset(14, 11),
+	BackgroundColor3 = THEME.Brand,
+	Parent = tubeHeader,
+}, { corner(8) })
+label({ Text = "▶", Size = UDim2.fromScale(1, 1), MaxTextSize = 18, Parent = logo })
+label({
+	Text = PLATFORM .. " Studio",
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.fromOffset(260, 30),
+	Position = UDim2.fromOffset(62, 10),
+	MaxTextSize = 24,
+	Parent = tubeHeader,
+})
+button({
+	Text = "✕",
+	Size = UDim2.fromOffset(34, 34),
+	Position = UDim2.new(1, -46, 0, 8),
+	Color = Color3.fromRGB(230, 230, 235),
+	TextColor3 = THEME.DarkText,
+	MaxTextSize = 18,
+	Parent = tubeHeader,
+}, function()
+	showPage("Desktop")
+end)
+
+local tubeViews = {}
+local function tubeView(name)
+	local frame = create("Frame", {
+		Name = name,
+		Size = UDim2.new(1, 0, 1, -50),
+		Position = UDim2.fromOffset(0, 50),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = tubePage,
+	})
+	tubeViews[name] = frame
+	return frame
+end
+local function showTubeView(name)
+	for viewName, frame in tubeViews do
+		frame.Visible = viewName == name
+	end
+end
+
+local function card(props)
+	props.BackgroundColor3 = THEME.Card
+	return create("Frame", props, {
+		corner(12),
+		create("UIStroke", { Color = Color3.fromRGB(225, 225, 232), Thickness = 1 }),
+	})
+end
+
+-- 3a) Studio (channel dashboard)
+local studioView = tubeView("Studio")
+local channelCard = card({ Size = UDim2.fromOffset(250, 330), Position = UDim2.fromOffset(16, 16), Parent = studioView })
+local avatar = create("Frame", {
+	Size = UDim2.fromOffset(84, 84),
+	Position = UDim2.new(0.5, -42, 0, 18),
+	BackgroundColor3 = THEME.Accent,
+	Parent = channelCard,
+}, { corner(42) })
+local avatarEmoji = label({ Size = UDim2.fromScale(1, 1), MaxTextSize = 50, Parent = avatar })
+local channelName = label({
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	Size = UDim2.new(1, -20, 0, 26),
+	Position = UDim2.fromOffset(10, 110),
+	MaxTextSize = 22,
+	Parent = channelCard,
+})
+local channelSubs = label({
+	TextColor3 = THEME.GreyText,
+	Size = UDim2.new(1, -20, 0, 20),
+	Position = UDim2.fromOffset(10, 138),
+	MaxTextSize = 16,
+	Parent = channelCard,
+})
+local channelStats = label({
+	TextColor3 = THEME.GreyText,
+	Size = UDim2.new(1, -20, 0, 40),
+	Position = UDim2.fromOffset(10, 164),
+	MaxTextSize = 15,
+	Parent = channelCard,
+})
+local studioStatus = label({
+	TextColor3 = THEME.Brand,
+	Size = UDim2.new(1, -20, 0, 50),
+	Position = UDim2.fromOffset(10, 206),
+	MaxTextSize = 15,
+	Parent = channelCard,
+})
+
+local videosCard = card({ Size = UDim2.new(1, -298, 0, 330), Position = UDim2.fromOffset(282, 16), Parent = studioView })
+label({
+	Text = "Your latest videos",
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.new(1, -24, 0, 26),
+	Position = UDim2.fromOffset(14, 12),
+	MaxTextSize = 20,
+	Parent = videosCard,
+})
+local videoList = create("Frame", {
+	Size = UDim2.new(1, -24, 1, -56),
+	Position = UDim2.fromOffset(12, 46),
+	BackgroundTransparency = 1,
+	Parent = videosCard,
+}, {
+	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+
+local function renderVideoList(recent)
+	for _, child in videoList:GetChildren() do
+		if child:IsA("Frame") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	if #recent == 0 then
+		label({
+			Text = "No videos yet. Upload your first one! 🚀",
+			TextColor3 = THEME.GreyText,
+			Size = UDim2.new(1, 0, 0, 30),
+			MaxTextSize = 16,
+			Parent = videoList,
+		})
+		return
+	end
+	for i, video in recent do
+		local row = create("Frame", {
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, 46),
+			BackgroundColor3 = Color3.fromRGB(246, 246, 250),
+			Parent = videoList,
+		}, { corner(8) })
+		local thumb = create("Frame", {
+			Size = UDim2.fromOffset(64, 36),
+			Position = UDim2.fromOffset(6, 5),
+			BackgroundColor3 = THEME.Accent,
+			Parent = row,
+		}, {
+			corner(6),
+			create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 180, 40)), Rotation = 30 }),
+		})
+		label({ Text = "▶", Size = UDim2.fromScale(1, 1), MaxTextSize = 16, Parent = thumb })
+		label({
+			Text = tostring(video.Title),
+			TextColor3 = THEME.DarkText,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -190, 1, -12),
+			Position = UDim2.fromOffset(80, 6),
+			MaxTextSize = 15,
+			Parent = row,
+		})
+		label({
+			Text = "👀 " .. fmt(video.Views or 0),
+			TextColor3 = THEME.GreyText,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Size = UDim2.fromOffset(96, 30),
+			Position = UDim2.new(1, -106, 0, 8),
+			MaxTextSize = 15,
+			Parent = row,
+		})
+	end
+end
+
+local function refreshChannelCard()
+	local character = Characters.Get(player:GetAttribute("Character"))
+	avatarEmoji.Text = character and character.Emoji or "🎬"
+	avatar.BackgroundColor3 = character and character.Color or THEME.Accent
+	channelName.Text = player.DisplayName
+	channelSubs.Text = fmt(player:GetAttribute("Subscribers") or 0) .. " subscribers"
+	channelStats.Text = ("👀 %s total views\n🎬 %s videos"):format(fmt(player:GetAttribute("Views") or 0), fmt(player:GetAttribute("VideosPosted") or 0))
+end
+
+-- 3b) Upload (thumbnail preview + title choose)
+local uploadView = tubeView("Upload")
+local thumbPreview = create("Frame", {
+	Size = UDim2.fromOffset(320, 180),
+	Position = UDim2.fromOffset(20, 20),
+	BackgroundColor3 = THEME.Accent,
+	ClipsDescendants = true,
+	Parent = uploadView,
+}, {
+	corner(12),
+	create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 70, 90), Color3.fromRGB(255, 190, 40)), Rotation = 25 }),
+})
+local thumbEmoji = label({ Size = UDim2.fromOffset(120, 90), Position = UDim2.fromOffset(100, 18), MaxTextSize = 70, Parent = thumbPreview })
+local thumbTitle = label({
+	Font = THEME.TitleFont,
+	Size = UDim2.new(1, 0, 0, 52),
+	Position = UDim2.new(0, 0, 1, -52),
+	BackgroundTransparency = 0.35,
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	MaxTextSize = 18,
+	Parent = thumbPreview,
+})
+create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }).Parent = thumbTitle
+local qualityLabel = label({
+	TextColor3 = THEME.DarkText,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.fromOffset(320, 24),
+	Position = UDim2.fromOffset(20, 210),
+	MaxTextSize = 17,
+	Parent = uploadView,
+})
+label({
+	Text = "📌 Tip: a catchy title gets way more views!",
+	TextColor3 = THEME.GreyText,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.fromOffset(320, 20),
+	Position = UDim2.fromOffset(20, 238),
+	MaxTextSize = 14,
+	Parent = uploadView,
+})
+button({
+	Text = "← Back",
+	Size = UDim2.fromOffset(110, 36),
+	Position = UDim2.fromOffset(20, 340),
+	Color = Color3.fromRGB(230, 230, 235),
+	TextColor3 = THEME.DarkText,
+	MaxTextSize = 18,
+	Parent = uploadView,
+}, function()
+	openViewTube()
+end)
+
+label({
+	Text = "Choose a title",
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.fromOffset(400, 28),
+	Position = UDim2.fromOffset(362, 18),
+	MaxTextSize = 22,
+	Parent = uploadView,
+})
+
+local upload = { Selected = nil, Busy = false, Titles = {}, Cards = {} }
 
 local function selectTitle(index)
-	editor.Selected = index
-	for i, btn in editor.Buttons do
-		btn.BackgroundColor3 = (i == index) and THEME.Accent or THEME.PanelLight
+	upload.Selected = index
+	for i, titleCard in upload.Cards do
+		local chosen = i == index
+		titleCard.BackgroundColor3 = chosen and Color3.fromRGB(255, 235, 238) or THEME.Card
+		titleCard:FindFirstChildOfClass("UIStroke").Color = chosen and THEME.Brand or Color3.fromRGB(225, 225, 232)
+		titleCard:FindFirstChild("Radio").Text = chosen and "🔘" or "⚪"
 	end
+	thumbTitle.Text = index and upload.Titles[index] or "Pick a title →"
 end
 
 for i = 1, 3 do
-	editor.Buttons[i] = button({
+	local titleCard = create("TextButton", {
 		Text = "",
-		Font = THEME.BodyFont,
-		Size = UDim2.new(1, -60, 0, 44),
-		Position = UDim2.fromOffset(30, 92 + (i - 1) * 52),
-		Color = THEME.PanelLight,
-		MaxTextSize = 18,
-		Parent = editorModal,
-	}, function()
-		if not editor.Busy then
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(400, 62),
+		Position = UDim2.fromOffset(362, 54 + (i - 1) * 72),
+		BackgroundColor3 = THEME.Card,
+		Parent = uploadView,
+	}, {
+		corner(12),
+		create("UIStroke", { Color = Color3.fromRGB(225, 225, 232), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+	})
+	label({ Name = "Radio", Text = "⚪", Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 16), MaxTextSize = 20, Parent = titleCard })
+	label({
+		Name = "Title",
+		TextColor3 = THEME.DarkText,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -60, 1, -12),
+		Position = UDim2.fromOffset(48, 6),
+		MaxTextSize = 17,
+		Parent = titleCard,
+	})
+	titleCard.Activated:Connect(function()
+		if not upload.Busy then
 			selectTitle(i)
 		end
 	end)
+	upload.Cards[i] = titleCard
 end
 
-local editorStatus = label({
-	Font = THEME.TitleFont,
-	Size = UDim2.new(1, -40, 0, 24),
-	Position = UDim2.fromOffset(20, 252),
-	MaxTextSize = 20,
-	Parent = editorModal,
+local uploadStatus = label({
+	TextColor3 = THEME.Brand,
+	Size = UDim2.fromOffset(400, 22),
+	Position = UDim2.fromOffset(362, 272),
+	MaxTextSize = 16,
+	Parent = uploadView,
 })
-local uploadBarBack = create("Frame", {
-	Size = UDim2.new(1, -60, 0, 12),
-	Position = UDim2.fromOffset(30, 282),
-	BackgroundColor3 = THEME.PanelLight,
-	Visible = false,
-	Parent = editorModal,
-}, { corner(6) })
-local uploadBarFill = create("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = THEME.Good,
-	Parent = uploadBarBack,
-}, { corner(6) })
 
+-- 3c) Uploading
+local uploadingView = tubeView("Uploading")
+local uploadingTitle = label({
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	Size = UDim2.new(1, -80, 0, 34),
+	Position = UDim2.new(0, 40, 0.22, 0),
+	MaxTextSize = 26,
+	Parent = uploadingView,
+})
+local uploadingStep = label({
+	TextColor3 = THEME.GreyText,
+	Size = UDim2.new(1, -80, 0, 24),
+	Position = UDim2.new(0, 40, 0.36, 0),
+	MaxTextSize = 18,
+	Parent = uploadingView,
+})
+local progressBack = create("Frame", {
+	Size = UDim2.new(1, -160, 0, 18),
+	Position = UDim2.new(0, 80, 0.5, 0),
+	BackgroundColor3 = Color3.fromRGB(225, 225, 232),
+	Parent = uploadingView,
+}, { corner(9) })
+local progressFill = create("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = THEME.Brand, Parent = progressBack }, { corner(9) })
+local progressPercent = label({
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	Size = UDim2.fromOffset(120, 30),
+	Position = UDim2.new(0.5, -60, 0.58, 0),
+	MaxTextSize = 24,
+	Parent = uploadingView,
+})
+local uploadingFeedback = label({
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.Brand,
+	Size = UDim2.new(1, -80, 0, 26),
+	Position = UDim2.new(0, 40, 0.7, 0),
+	MaxTextSize = 20,
+	Parent = uploadingView,
+})
+
+-- 3d) Done
+local doneView = tubeView("Done")
+label({ Text = "✅", Size = UDim2.fromOffset(100, 80), Position = UDim2.new(0.5, -50, 0.1, 0), MaxTextSize = 64, Parent = doneView })
+label({
+	Text = "Your video is LIVE!",
+	Font = THEME.TitleFont,
+	TextColor3 = THEME.DarkText,
+	Size = UDim2.new(1, -80, 0, 40),
+	Position = UDim2.new(0, 40, 0.32, 0),
+	MaxTextSize = 34,
+	Parent = doneView,
+})
+local doneTitle = label({
+	TextColor3 = THEME.GreyText,
+	Size = UDim2.new(1, -80, 0, 24),
+	Position = UDim2.new(0, 40, 0.45, 0),
+	MaxTextSize = 18,
+	Parent = doneView,
+})
+label({
+	Text = "Views are coming in. Watch your PC! 👀",
+	TextColor3 = THEME.DarkText,
+	Size = UDim2.new(1, -80, 0, 24),
+	Position = UDim2.new(0, 40, 0.55, 0),
+	MaxTextSize = 18,
+	Parent = doneView,
+})
 button({
-	Text = "📤 UPLOAD",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Size = UDim2.fromOffset(220, 50),
-	Position = UDim2.new(0.5, 0, 0, 312),
-	MaxTextSize = 28,
-	Parent = editorModal,
+	Text = "Back to Studio",
+	Size = UDim2.fromOffset(200, 44),
+	Position = UDim2.new(0.5, -210, 0.72, 0),
+	Color = Color3.fromRGB(230, 230, 235),
+	TextColor3 = THEME.DarkText,
+	MaxTextSize = 20,
+	Parent = doneView,
 }, function()
-	if editor.Busy then
-		return
-	end
-	if not editor.Selected then
-		editorStatus.Text = "👆 Pick a title first!"
-		return
-	end
-	editor.Busy = true
-	local ok, success, feedback = pcall(function()
-		return R.UploadVideo:InvokeServer(editor.Selected)
-	end)
-	if not (ok and success) then
-		editorStatus.Text = "⚠️ Something went wrong, try again"
-		editor.Busy = false
-		return
-	end
-	editorStatus.Text = feedback or "Uploading..."
-	uploadBarBack.Visible = true
-	uploadBarFill.Size = UDim2.fromScale(0, 1)
-	tween(uploadBarFill, Config.Video.UploadTime, { Size = UDim2.fromScale(1, 1) }).Completed:Wait()
-	hideModal(editorModal)
-	toast("📤 Uploaded! Views are coming in...", "success")
-	editor.Busy = false
+	openViewTube()
+end)
+button({
+	Text = "Close PC",
+	Size = UDim2.fromOffset(200, 44),
+	Position = UDim2.new(0.5, 10, 0.72, 0),
+	Color = THEME.Brand,
+	MaxTextSize = 20,
+	Parent = doneView,
+}, function()
+	hideModal(computer)
 end)
 
-R.OpenEditor.OnClientEvent:Connect(function(titles)
-	if editor.Busy then
+-- Upload flow
+local function openUpload()
+	studioStatus.Text = "Checking footage..."
+	local ok, success, titles, hits = pcall(function()
+		return R.GetUploadOptions:InvokeServer()
+	end)
+	if not ok then
+		studioStatus.Text = "⚠️ Couldn't reach the server"
 		return
 	end
-	for i, btn in editor.Buttons do
-		btn.Text = tostring(titles[i] or "")
+	if not success then
+		studioStatus.Text = tostring(titles)
+		return
 	end
+	studioStatus.Text = ""
+	upload.Titles = titles
+	for i, titleCard in upload.Cards do
+		titleCard:FindFirstChild("Title").Text = tostring(titles[i] or "")
+	end
+	local character = Characters.Get(player:GetAttribute("Character"))
+	thumbEmoji.Text = character and character.Emoji or "🎬"
+	local stars = string.rep("⭐", hits or 0) .. string.rep("☆", Config.Recording.Shots - (hits or 0))
+	qualityLabel.Text = "🎞️ Footage quality: " .. stars
+	uploadStatus.Text = ""
 	selectTitle(nil)
-	editorStatus.Text = ""
-	uploadBarBack.Visible = false
-	showModal(editorModal)
+	showTubeView("Upload")
+end
+
+local UPLOAD_STEPS = { "Uploading video...", "Processing HD...", "Checking copyright... ✅", "Publishing!" }
+
+button({
+	Text = "🚀 PUBLISH",
+	Size = UDim2.fromOffset(400, 48),
+	Position = UDim2.fromOffset(362, 300),
+	Color = THEME.Brand,
+	MaxTextSize = 24,
+	Parent = uploadView,
+}, function()
+	if upload.Busy then
+		return
+	end
+	if not upload.Selected then
+		uploadStatus.Text = "👆 Pick a title first!"
+		return
+	end
+	upload.Busy = true
+	local ok, success, feedback = pcall(function()
+		return R.UploadVideo:InvokeServer(upload.Selected)
+	end)
+	if not (ok and success) then
+		uploadStatus.Text = "⚠️ Something went wrong, try again"
+		upload.Busy = false
+		return
+	end
+
+	local title = upload.Titles[upload.Selected]
+	uploadingTitle.Text = '"' .. tostring(title) .. '"'
+	uploadingFeedback.Text = feedback or ""
+	progressFill.Size = UDim2.fromScale(0, 1)
+	showTubeView("Uploading")
+
+	local duration = Config.Video.UploadTime
+	local start = os.clock()
+	while os.clock() - start < duration do
+		local p = math.clamp((os.clock() - start) / duration, 0, 1)
+		progressFill.Size = UDim2.fromScale(p, 1)
+		progressPercent.Text = math.floor(p * 100) .. "%"
+		uploadingStep.Text = UPLOAD_STEPS[math.clamp(math.floor(p * #UPLOAD_STEPS) + 1, 1, #UPLOAD_STEPS)]
+		RunService.RenderStepped:Wait()
+	end
+	progressFill.Size = UDim2.fromScale(1, 1)
+	progressPercent.Text = "100%"
+
+	doneTitle.Text = '"' .. tostring(title) .. '"'
+	showTubeView("Done")
+	upload.Busy = false
+end)
+
+-- Studio ka bada UPLOAD button
+button({
+	Text = "⬆  UPLOAD VIDEO",
+	Size = UDim2.new(1, -24, 0, 46),
+	Position = UDim2.new(0, 12, 1, -58),
+	Color = THEME.Brand,
+	MaxTextSize = 20,
+	Parent = channelCard,
+}, openUpload)
+
+openViewTube = function()
+	showPage("ViewTube")
+	refreshChannelCard()
+	studioStatus.Text = ""
+	showTubeView("Studio")
+	task.spawn(function()
+		local ok, channel = pcall(function()
+			return R.GetChannel:InvokeServer()
+		end)
+		renderVideoList(ok and channel and channel.Recent or {})
+	end)
+end
+
+local booting = false
+R.OpenComputer.OnClientEvent:Connect(function()
+	if computer.Visible or booting then
+		return
+	end
+	booting = true
+	showModal(computer)
+	if upload.Busy then
+		showPage("ViewTube")
+		booting = false
+		return
+	end
+	showPage("Boot")
+	bootBarFill.Size = UDim2.fromScale(0, 1)
+	tween(bootBarFill, 1.2, { Size = UDim2.fromScale(1, 1) }).Completed:Wait()
+	clockLabel.Text = os.date("%H:%M")
+	showPage("Desktop")
+	booting = false
 end)
 
 ---------------------------------------------------------------------
@@ -721,13 +1346,7 @@ for index, gear in Config.Gear do
 		BackgroundColor3 = THEME.PanelLight,
 		Parent = shopModal,
 	}, { corner(12) })
-	label({
-		Text = gear.Emoji,
-		Size = UDim2.fromOffset(50, 50),
-		Position = UDim2.fromOffset(6, 5),
-		MaxTextSize = 36,
-		Parent = row,
-	})
+	label({ Text = gear.Emoji, Size = UDim2.fromOffset(50, 50), Position = UDim2.fromOffset(6, 5), MaxTextSize = 36, Parent = row })
 	label({
 		Text = gear.Name,
 		Font = THEME.TitleFont,
@@ -746,8 +1365,7 @@ for index, gear in Config.Gear do
 		MaxTextSize = 16,
 		Parent = row,
 	})
-	local action
-	action = button({
+	shopRows[gear.Id] = button({
 		Text = "",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Size = UDim2.fromOffset(150, 42),
@@ -764,7 +1382,6 @@ for index, gear in Config.Gear do
 			shopStatus.Text = tostring(message or "")
 		end
 	end)
-	shopRows[gear.Id] = action
 end
 
 local function refreshShop()
@@ -831,10 +1448,10 @@ local shopPulse = TweenService:Create(
 )
 
 ---------------------------------------------------------------------
--- Tutorial arrow (player se target tak chamakti line + ⬇️ marker)
+-- Tutorial marker: chhota gol transparent marker + patli halki line + distance
 ---------------------------------------------------------------------
 
-local arrow = { Target = nil, Instances = {} }
+local arrow = { Target = nil, Instances = {}, Part = nil, DistanceLabel = nil }
 
 local function findStation(name)
 	local map = workspace:FindFirstChild("Bedroom") or workspace:WaitForChild("Bedroom", 10)
@@ -846,6 +1463,8 @@ local function clearArrow()
 		instance:Destroy()
 	end
 	arrow.Instances = {}
+	arrow.Part = nil
+	arrow.DistanceLabel = nil
 end
 
 local function setArrow(targetName)
@@ -861,39 +1480,221 @@ local function setArrow(targetName)
 		return
 	end
 
-	local a0 = create("Attachment", { Parent = root })
+	local a0 = create("Attachment", { Position = Vector3.new(0, -1.5, 0), Parent = root })
 	local a1 = create("Attachment", { Parent = part })
 	local beam = create("Beam", {
 		Attachment0 = a0,
 		Attachment1 = a1,
-		Width0 = 0.4,
-		Width1 = 0.4,
+		Width0 = 0.12,
+		Width1 = 0.12,
 		FaceCamera = true,
-		LightEmission = 1,
+		LightEmission = 0.6,
 		Color = ColorSequence.new(THEME.Gold),
-		Transparency = NumberSequence.new(0.2),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.9),
+			NumberSequenceKeypoint.new(0.3, 0.55),
+			NumberSequenceKeypoint.new(1, 0.55),
+		}),
 		Parent = root,
 	})
+
 	local billboard = create("BillboardGui", {
-		Size = UDim2.fromOffset(80, 80),
-		StudsOffset = Vector3.new(0, 3, 0),
+		Size = UDim2.fromOffset(64, 64),
+		StudsOffset = Vector3.new(0, 2.6, 0),
 		AlwaysOnTop = true,
+		LightInfluence = 0,
 		Parent = part,
 	})
-	label({ Text = "⬇️", Size = UDim2.fromScale(1, 1), MaxTextSize = 60, Parent = billboard })
+	local dot = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(34, 34),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		BackgroundColor3 = THEME.Gold,
+		BackgroundTransparency = 0.35,
+		Parent = billboard,
+	}, {
+		corner(17),
+		create("UIStroke", { Color = THEME.Text, Thickness = 2, Transparency = 0.4 }),
+	})
+	label({ Text = "▼", Font = THEME.TitleFont, Size = UDim2.fromScale(1, 1), MaxTextSize = 16, TextTransparency = 0.1, Parent = dot })
+	local distance = label({
+		Font = THEME.TitleFont,
+		TextStrokeTransparency = 0.5,
+		TextTransparency = 0.15,
+		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.fromOffset(0, 38),
+		MaxTextSize = 14,
+		Parent = billboard,
+	})
 	TweenService:Create(
 		billboard,
-		TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ StudsOffset = Vector3.new(0, 4, 0) }
+		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ StudsOffset = Vector3.new(0, 3.2, 0) }
 	):Play()
 
 	arrow.Instances = { a0, a1, beam, billboard }
+	arrow.Part = part
+	arrow.DistanceLabel = distance
 end
+
+RunService.Heartbeat:Connect(function()
+	if arrow.Part and arrow.DistanceLabel then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			arrow.DistanceLabel.Text = math.floor((root.Position - arrow.Part.Position).Magnitude) .. "m"
+		end
+	end
+end)
 
 player.CharacterAdded:Connect(function(character)
 	character:WaitForChild("HumanoidRootPart")
 	setArrow(arrow.Target)
 end)
+
+---------------------------------------------------------------------
+-- Room mein player ka apna gear (sirf isi player ko dikhta hai)
+---------------------------------------------------------------------
+
+local gearFolder
+local function localPart(props)
+	props.Anchored = true
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	props.Material = props.Material or Enum.Material.SmoothPlastic
+	local shape = props.Shape
+	props.Shape = nil
+	local p = Instance.new("Part")
+	if shape then
+		p.Shape = shape
+	end
+	for key, value in props do
+		p[key] = value
+	end
+	p.Parent = gearFolder
+	return p
+end
+
+local function rebuildGear()
+	if gearFolder then
+		gearFolder:Destroy()
+	end
+	local map = workspace:FindFirstChild("Bedroom")
+	local desk = map and map:FindFirstChild("CameraDesk")
+	if not desk then
+		return
+	end
+	gearFolder = create("Folder", { Name = "MyGear", Parent = workspace })
+	local floorY = 1
+	local dark = Color3.fromRGB(30, 30, 30)
+
+	-- Desk pe camera (jab haath mein nahi hai)
+	if not player:GetAttribute("HoldingCamera") then
+		local model = Config.CameraModels[player:GetAttribute("Camera")] or Config.CameraModels.Phone
+		local top = desk.Position.Y + desk.Size.Y / 2
+		local cameraPart = localPart({
+			Size = model.Size,
+			CFrame = CFrame.new(desk.Position.X, top + model.Size.Y / 2, desk.Position.Z) * CFrame.Angles(0, math.rad(-90), 0),
+			Color = model.Color,
+		})
+		if player:GetAttribute("Camera") ~= "Phone" then
+			localPart({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.25, model.Size.Y * 0.6, model.Size.Y * 0.6),
+				CFrame = cameraPart.CFrame * CFrame.new(0, 0, -model.Size.Z / 2 - 0.1) * CFrame.Angles(0, math.rad(90), 0),
+				Material = Enum.Material.Glass,
+				Color = Color3.fromRGB(40, 90, 160),
+			})
+		end
+	end
+
+	-- Tripod (room decor, kharidne ke baad)
+	if player:GetAttribute("Owns_Tripod") then
+		local x, z = -11.5, 12.5
+		local top = Vector3.new(x, floorY + 4, z)
+		for i = 0, 2 do
+			local angle = math.rad(i * 120)
+			local foot = Vector3.new(x + math.cos(angle) * 1.2, floorY, z + math.sin(angle) * 1.2)
+			-- leg ki lambai Z axis pe, lookAt se foot se top ki taraf ghoomti hai
+			localPart({ Size = Vector3.new(0.15, 0.15, (top - foot).Magnitude), CFrame = CFrame.lookAt((foot + top) / 2, top), Color = dark })
+		end
+		localPart({ Size = Vector3.new(0.25, 2, 0.25), Position = Vector3.new(x, floorY + 4.5, z), Color = dark })
+		localPart({ Size = Vector3.new(0.8, 0.2, 0.8), Position = Vector3.new(x, floorY + 5.6, z), Color = dark })
+	end
+
+	-- Ring light (room decor, kharidne ke baad)
+	if player:GetAttribute("Owns_RingLight") then
+		local x, z = -12.5, 2.5
+		localPart({ Size = Vector3.new(1.6, 0.2, 1.6), Position = Vector3.new(x, floorY + 0.1, z), Color = dark })
+		localPart({ Size = Vector3.new(0.2, 6, 0.2), Position = Vector3.new(x, floorY + 3.1, z), Color = dark })
+		local ring = localPart({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, 3, 3),
+			Position = Vector3.new(x, floorY + 7.4, z),
+			Material = Enum.Material.Neon,
+			Color = Color3.fromRGB(255, 255, 255),
+		})
+		create("PointLight", { Brightness = 1.2, Range = 14, Parent = ring })
+	end
+end
+
+task.spawn(function()
+	workspace:WaitForChild("Bedroom"):WaitForChild("CameraDesk")
+	rebuildGear()
+end)
+
+---------------------------------------------------------------------
+-- PC se udte hue gains: +12 👀  +3 👥  +$6 💰
+---------------------------------------------------------------------
+
+local FLOATERS = {
+	Views = { Prefix = "+", Suffix = " 👀", X = -1.6 },
+	Subscribers = { Prefix = "+", Suffix = " 👥", X = 0 },
+	Money = { Prefix = "+$", Suffix = " 💰", X = 1.6 },
+}
+
+local lastValues = {}
+for field in FLOATERS do
+	lastValues[field] = player:GetAttribute(field) or 0
+end
+
+local function spawnFloater(field, amount)
+	local map = workspace:FindFirstChild("Bedroom")
+	local pc = map and map:FindFirstChild("PCStation")
+	if not pc then
+		return
+	end
+	local info = FLOATERS[field]
+	local startOffset = Vector3.new(info.X + rng:NextNumber(-0.4, 0.4), 1.6, 0.6)
+	local billboard = create("BillboardGui", {
+		Adornee = pc,
+		Size = UDim2.fromOffset(140, 40),
+		StudsOffset = startOffset,
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		MaxDistance = 80,
+		Parent = gui,
+	})
+	local text = label({
+		Text = info.Prefix .. fmt(amount) .. info.Suffix,
+		Font = THEME.TitleFont,
+		TextColor3 = STAT_COLORS[field],
+		TextStrokeTransparency = 0.2,
+		TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+		Size = UDim2.fromScale(1, 1),
+		MaxTextSize = 30,
+		Parent = billboard,
+	})
+	local scale = create("UIScale", { Scale = 0.4, Parent = text })
+	tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	tween(billboard, 1.6, { StudsOffset = startOffset + Vector3.new(0, 4, 0) })
+	task.delay(0.9, function()
+		tween(text, 0.7, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	end)
+	task.delay(1.7, function()
+		billboard:Destroy()
+	end)
+end
 
 ---------------------------------------------------------------------
 -- HUD refresh
@@ -915,7 +1716,7 @@ end
 local function updateTask()
 	local step = player:GetAttribute("TutorialStep") or 1
 	local stepInfo = TUTORIAL[step]
-	if step == 4 then
+	if step == 5 then
 		shopPulse:Play()
 	else
 		shopPulse:Cancel()
@@ -948,9 +1749,9 @@ end
 local function updateHud()
 	local era = player:GetAttribute("Era") or 1
 	local subs = player:GetAttribute("Subscribers") or 0
-	moneyLabel.Text = "💰 $" .. fmt(player:GetAttribute("Money") or 0)
-	subsLabel.Text = "👥 " .. fmt(subs)
-	viewsLabel.Text = "👀 " .. fmt(player:GetAttribute("Views") or 0)
+	statWidgets.Subscribers.Value.Text = fmt(subs)
+	statWidgets.Money.Value.Text = "$" .. fmt(player:GetAttribute("Money") or 0)
+	statWidgets.Views.Value.Text = fmt(player:GetAttribute("Views") or 0)
 
 	local shownEra = math.min(era, Config.LastPlayableEra)
 	local info = Config.Eras[shownEra]
@@ -964,97 +1765,41 @@ local function updateHud()
 		tween(barFill, 0.4, { Size = UDim2.fromScale(math.clamp(subs / info.Goal, 0, 1), 1) })
 	end
 
+	recordHolder.Visible = player:GetAttribute("HoldingCamera") == true and not recording.Active
 	updateTask()
 	updateCounter()
 	if shopModal.Visible then
 		refreshShop()
 	end
-end
-
----------------------------------------------------------------------
--- Room mein player ka apna gear (sirf isi player ko dikhta hai)
----------------------------------------------------------------------
-
-local CAMERA_MODELS = {
-	Phone = { Size = Vector3.new(0.8, 1.4, 0.2), Color = Color3.fromRGB(10, 10, 10) },
-	Webcam = { Size = Vector3.new(1.2, 0.8, 0.8), Color = Color3.fromRGB(60, 60, 70) },
-	VlogCam = { Size = Vector3.new(1.6, 1.1, 1), Color = Color3.fromRGB(20, 20, 20) },
-}
-
-local gearFolder
-local function localPart(props)
-	props.Anchored = true
-	props.CanCollide = false
-	props.CanQuery = false
-	props.CanTouch = false
-	props.Material = props.Material or Enum.Material.SmoothPlastic
-	props.Parent = gearFolder
-	return create("Part", props)
-end
-
-local function rebuildGear()
-	if gearFolder then
-		gearFolder:Destroy()
-	end
-	local map = workspace:FindFirstChild("Bedroom")
-	local box = map and map:FindFirstChild("CameraStation")
-	if not box then
-		return
-	end
-	gearFolder = create("Folder", { Name = "MyGear", Parent = workspace })
-
-	local base = box.Position
-	local hasTripod = player:GetAttribute("Owns_Tripod")
-	local model = CAMERA_MODELS[player:GetAttribute("Camera")] or CAMERA_MODELS.Phone
-	local deviceY
-
-	if hasTripod then
-		-- Tripod mil gaya: box chhupao, tripod lagao
-		box.Transparency = 1
-		local floorY = base.Y - box.Size.Y / 2
-		localPart({ Size = Vector3.new(2, 0.3, 2), Position = Vector3.new(base.X, floorY + 0.15, base.Z), Color = Color3.fromRGB(30, 30, 30) })
-		localPart({ Size = Vector3.new(0.3, 4.5, 0.3), Position = Vector3.new(base.X, floorY + 2.55, base.Z), Color = Color3.fromRGB(30, 30, 30) })
-		deviceY = floorY + 4.8 + model.Size.Y / 2
-	else
-		box.Transparency = 0
-		deviceY = base.Y + box.Size.Y / 2 + model.Size.Y / 2
-	end
-
-	local device = localPart({ Size = model.Size, Position = Vector3.new(base.X, deviceY, base.Z), Color = model.Color })
-	if player:GetAttribute("Camera") ~= "Phone" then
-		-- lens
-		localPart({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.3, model.Size.Y * 0.6, model.Size.Y * 0.6),
-			CFrame = CFrame.new(device.Position + Vector3.new(0, 0, model.Size.Z / 2 + 0.15)) * CFrame.Angles(0, math.rad(90), 0),
-			Material = Enum.Material.Glass,
-			Color = Color3.fromRGB(40, 90, 160),
-		})
-	end
-
-	if player:GetAttribute("Owns_RingLight") then
-		local ring = localPart({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.2, 3, 3),
-			CFrame = CFrame.new(device.Position + Vector3.new(0, 0, -0.5)) * CFrame.Angles(0, math.rad(90), 0),
-			Material = Enum.Material.Neon,
-			Color = Color3.fromRGB(255, 255, 255),
-		})
-		create("PointLight", { Brightness = 1, Range = 12, Parent = ring })
+	if computer.Visible and pages.ViewTube.Visible then
+		refreshChannelCard()
 	end
 end
-
-task.spawn(function()
-	workspace:WaitForChild("Bedroom"):WaitForChild("CameraStation")
-	rebuildGear()
-end)
 
 player.AttributeChanged:Connect(function(name)
-	if name == "Camera" or name:sub(1, 5) == "Owns_" then
+	if FLOATERS[name] then
+		local value = player:GetAttribute(name) or 0
+		local delta = value - (lastValues[name] or 0)
+		lastValues[name] = value
+		if delta > 0 then
+			spawnFloater(name, delta)
+			pulseStat(name)
+		end
+	end
+	if name == "Camera" or name == "HoldingCamera" or name:sub(1, 5) == "Owns_" then
 		rebuildGear()
 	end
 	updateHud()
 end)
+
+-- Recording khatam hone pe RECORD button wapas dikhao
+RunService.Heartbeat:Connect(function()
+	local shouldShow = player:GetAttribute("HoldingCamera") == true and not recording.Active
+	if recordHolder.Visible ~= shouldShow then
+		recordHolder.Visible = shouldShow
+	end
+end)
+
 R.Notify.OnClientEvent:Connect(toast)
 
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)

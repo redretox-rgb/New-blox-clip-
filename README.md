@@ -7,14 +7,14 @@ Poora game plan: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
 ## ✅ Abhi tak kya bana hai
 - 🎬 Welcome Screen + 3 Tutorial Slides + Character Select (6 creators, abhi sirf **Captain Giveaway** playable)
 - 💾 Save system + leaderboard
+- 🏠 **Ghar** (code se banta hai): Bedroom + 🍳 Kitchen + 🚿 Washroom
 - 🛏️ **Era 1: Bedroom Days**
-  - Bedroom map (code se banta hai): bed, desk, purana PC, cardboard box pe phone 📦📱, subscriber counter
-  - 🎥 Recording mini-game (green zone mein SHOOT)
-  - ✂️ Edit & Upload (3 titles mein se chuno, achha title = zyada views)
-  - 👀 Views/subs/money dheere-dheere aate hain, 4% chance video VIRAL 🚀
-  - 🛒 Gear Shop (screen pe SHOP button): Tripod, Webcam, Ring Light, Vlog Camera. Jo kharido wo room mein dikhta hai
-  - 📌 4-step tutorial with chamakta arrow, phir 🎯 Next Goal
-  - 📊 HUD: Era progress bar (1K subs = Era 1 complete), money, subs, views
+  - 📷 Camera desk pe E → camera haath mein → 🔴 RECORD (button / R / click) → timing mini-game
+  - 💻 PC: boot → desktop → **ViewTube** Studio → Upload → thumbnail + title → Publish → progress
+  - 👀 Views/subs/money PC se udte hue aate hain, 4% chance video VIRAL 🚀
+  - 🛒 Gear Shop (SHOP button): Tripod, Webcam, Ring Light, Vlog Camera. Jo kharido wo room mein dikhta hai
+  - 📌 5-step tutorial with marker, phir 🎯 Next Goal
+  - 📊 Stats top-right (Subscribers, Money, Views) + Era progress bar
 
 ## 📁 Files kahan jaati hain
 

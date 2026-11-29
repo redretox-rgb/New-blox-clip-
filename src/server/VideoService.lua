@@ -1,6 +1,7 @@
 -- VideoService (ModuleScript)
 -- Video banane ka poora flow server pe:
---   Camera → record (mini-game) → PC → title choose → upload → views/subs/money
+--   Camera desk pe E → camera haath mein → RECORD (mini-game) → PC on → ViewTube → Upload
+--   → title choose → publish → views/subs/money dheere-dheere
 -- Plus Gear Shop aur tutorial steps.
 -- Server hi decide karta hai kitne views mile. Client sirf UI dikhata hai (anti-cheat).
 
@@ -11,6 +12,16 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local VideoService = {}
+
+local TOOL_NAME = "RecordingCamera"
+local MAX_RECENT_VIDEOS = 5
+
+-- Tutorial steps (GameUI mein bhi same order hai)
+local STEP_PICKUP = 1
+local STEP_RECORD = 2
+local STEP_UPLOAD = 3
+local STEP_WATCH = 4
+local STEP_SHOP = 5
 
 local rng = Random.new()
 local remotes
@@ -77,18 +88,124 @@ local function checkEra(player)
 end
 
 ---------------------------------------------------------------------
--- Camera: recording
+-- Camera haath mein (Tool, taaki proper pakadne wala pose aaye)
 ---------------------------------------------------------------------
 
-local function onCamera(player)
+local function isHolding(player)
+	local character = player.Character
+	return character ~= nil and character:FindFirstChild(TOOL_NAME) ~= nil
+end
+
+local function dropCamera(player)
+	local character = player.Character
+	local tool = character and character:FindFirstChild(TOOL_NAME)
+	if tool then
+		tool:Destroy()
+	end
+	player:SetAttribute("HoldingCamera", false)
+end
+
+local function giveCamera(player)
+	local data = PlayerData.Get(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not data or not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	local old = character:FindFirstChild(TOOL_NAME)
+	if old then
+		old:Destroy()
+	end
+
+	local model = Config.CameraModels[data.Camera] or Config.CameraModels.Phone
+	local tool = Instance.new("Tool")
+	tool.Name = TOOL_NAME
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = "Click or press R to record"
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = model.Size
+	handle.Color = model.Color
+	handle.Material = Enum.Material.SmoothPlastic
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	-- Lens (phone ke alawa)
+	if data.Camera ~= "Phone" then
+		local lens = Instance.new("Part")
+		lens.Name = "Lens"
+		lens.Shape = Enum.PartType.Cylinder
+		lens.Size = Vector3.new(0.25, model.Size.Y * 0.6, model.Size.Y * 0.6)
+		lens.Material = Enum.Material.Glass
+		lens.Color = Color3.fromRGB(40, 90, 160)
+		lens.CanCollide = false
+		lens.Massless = true
+		lens.CFrame = handle.CFrame * CFrame.new(0, 0, -model.Size.Z / 2 - 0.1) * CFrame.Angles(0, math.rad(90), 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = lens
+		weld.Parent = lens
+		lens.Parent = tool
+	end
+
+	-- Camera haath mein ho to click karke bhi record kar sakte ho
+	tool.Activated:Connect(function()
+		VideoService.RequestRecording(player)
+	end)
+	-- Agar tool kisi wajah se character se nikal jaye (jaise mar gaye), to hata do
+	tool.AncestryChanged:Connect(function()
+		if tool.Parent ~= player.Character then
+			tool:Destroy()
+			player:SetAttribute("HoldingCamera", false)
+		end
+	end)
+
+	tool.Parent = character -- character mein daalte hi equip ho jata hai
+	player:SetAttribute("HoldingCamera", true)
+	return true
+end
+
+local function onCameraDesk(player)
 	if not hasCreator(player) then
+		return
+	end
+	local session = getSession(player)
+	if isHolding(player) then
+		if session.Stage == "Recording" then
+			return
+		end
+		dropCamera(player)
+		notify(player, "📷 Camera placed back on the desk", "info")
+		return
+	end
+	if giveCamera(player) then
+		advanceTutorial(player, STEP_PICKUP)
+		notify(player, "📷 Camera picked up! Press 🔴 RECORD (or R) to film", "success")
+	end
+end
+
+---------------------------------------------------------------------
+-- Recording
+---------------------------------------------------------------------
+
+function VideoService.RequestRecording(player)
+	if not hasCreator(player) then
+		return
+	end
+	if not isHolding(player) then
+		notify(player, "📷 Pick up your camera from the desk first!", "warn")
 		return
 	end
 	local session = getSession(player)
 	if session.Stage == "Recording" and os.clock() - session.RecordStart < Config.Recording.Timeout then
 		return
 	elseif session.Stage == "Recorded" then
-		notify(player, "You already have footage! Go to your PC to edit ✂️", "warn")
+		notify(player, "🎞️ You already have footage! Upload it on your PC 💻", "warn")
 		return
 	elseif session.Stage == "Uploading" then
 		notify(player, "⏳ Wait for your upload to finish!", "warn")
@@ -113,40 +230,57 @@ local function submitRecording(player, hits)
 	hits = math.clamp(math.floor(hits), 0, Config.Recording.Shots)
 
 	session.Stage = "Recorded"
+	session.Hits = hits
 	session.Quality = Config.Recording.BaseQuality + hits * Config.Recording.QualityPerHit
-	advanceTutorial(player, 1)
+	advanceTutorial(player, STEP_RECORD)
 	return true, hits
 end
 
 ---------------------------------------------------------------------
--- PC: edit + upload
+-- PC + ViewTube upload
 ---------------------------------------------------------------------
 
 local function onPC(player)
-	if not hasCreator(player) then
-		return
+	if hasCreator(player) then
+		remotes.OpenComputer:FireClient(player)
+	end
+end
+
+-- ViewTube Studio page ke liye channel ki info
+local function getChannel(player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return nil
+	end
+	return { Recent = data.RecentVideos or {} }
+end
+
+-- Upload button dabane pe: footage hai to 3 titles do
+local function getUploadOptions(player)
+	local data = PlayerData.Get(player)
+	if not data or not data.Character then
+		return false, "Your data didn't load yet"
 	end
 	local session = getSession(player)
 	if session.Stage == "Uploading" then
-		notify(player, "⏳ Wait for your upload to finish!", "warn")
-		return
+		return false, "⏳ Your last video is still uploading..."
 	elseif session.Stage ~= "Recorded" then
-		notify(player, "🎥 No footage yet! Record a video at your camera first.", "warn")
-		return
+		return false, "🎥 No footage yet! Pick up your camera and record a video first."
 	end
 
-	local data = PlayerData.Get(player)
-	local pool = table.clone(Config.Titles[data.Character] or Config.Titles.Default)
-	shuffle(pool)
-	local multipliers = shuffle(table.clone(Config.TitleMultipliers))
-
-	session.TitleOptions = {}
+	if not session.TitleOptions then
+		local pool = shuffle(table.clone(Config.Titles[data.Character] or Config.Titles.Default))
+		local multipliers = shuffle(table.clone(Config.TitleMultipliers))
+		session.TitleOptions = {}
+		for i = 1, 3 do
+			session.TitleOptions[i] = { Title = pool[i], Multiplier = multipliers[i] }
+		end
+	end
 	local titles = {}
-	for i = 1, 3 do
-		session.TitleOptions[i] = { Title = pool[i], Multiplier = multipliers[i] }
-		titles[i] = pool[i]
+	for i, option in session.TitleOptions do
+		titles[i] = option.Title
 	end
-	remotes.OpenEditor:FireClient(player, titles)
+	return true, titles, session.Hits or 0
 end
 
 local function publishVideo(player, option, quality)
@@ -157,6 +291,7 @@ local function publishVideo(player, option, quality)
 	local session = getSession(player)
 	session.Stage = "Idle"
 	session.Quality = nil
+	session.Hits = nil
 
 	local data = PlayerData.Get(player)
 	if not data then
@@ -191,11 +326,16 @@ local function publishVideo(player, option, quality)
 	local money = math.max(1, math.floor(views * v.MoneyPerView))
 
 	PlayerData.Increment(player, "VideosPosted", 1)
+	data.RecentVideos = data.RecentVideos or {}
+	table.insert(data.RecentVideos, 1, { Title = option.Title, Views = views })
+	while #data.RecentVideos > MAX_RECENT_VIDEOS do
+		table.remove(data.RecentVideos)
+	end
 	if viral then
 		notify(player, "🚀 YOUR VIDEO IS GOING VIRAL!", "viral")
 	end
 
-	-- Views dheere-dheere aate hain (real YouTube jaisa feel)
+	-- Views dheere-dheere aate hain (real platform jaisa feel)
 	local given = { Views = 0, Subscribers = 0, Money = 0 }
 	local totals = { Views = views, Subscribers = subs, Money = money }
 	remotes.VideoProgress:FireClient(player, option.Title, 0, views)
@@ -217,7 +357,7 @@ local function publishVideo(player, option, quality)
 	end
 
 	notify(player, ("✅ Video done! +%s views · +%s subs · +$%s"):format(fmt(views), fmt(subs), fmt(money)), "success")
-	advanceTutorial(player, 3)
+	advanceTutorial(player, STEP_WATCH)
 end
 
 local function uploadVideo(player, index)
@@ -235,7 +375,7 @@ local function uploadVideo(player, index)
 
 	session.Stage = "Uploading"
 	session.TitleOptions = nil
-	advanceTutorial(player, 2)
+	advanceTutorial(player, STEP_UPLOAD)
 
 	local feedback
 	if option.Multiplier >= 1.3 then
@@ -254,11 +394,17 @@ end
 -- Gear shop
 ---------------------------------------------------------------------
 
--- Client ne shop khola (tutorial step 4 complete)
+-- Client ne shop khola (tutorial step complete)
 local function onShopOpened(player)
 	local data = PlayerData.Get(player)
 	if data and data.Character then
-		advanceTutorial(player, 4)
+		advanceTutorial(player, STEP_SHOP)
+	end
+end
+
+local function refreshHeldCamera(player)
+	if isHolding(player) and getSession(player).Stage ~= "Recording" then
+		giveCamera(player)
 	end
 end
 
@@ -288,6 +434,7 @@ local function buyGear(player, gearId)
 	PlayerData.GiveGear(player, gearId)
 	if gear.Kind == "Camera" then
 		PlayerData.Set(player, "Camera", gearId)
+		refreshHeldCamera(player)
 		return true, ("%s %s equipped! (%s)"):format(gear.Emoji, gear.Name, Config.GearBonusText(gear))
 	end
 	return true, ("%s %s added to your room! (%s)"):format(gear.Emoji, gear.Name, Config.GearBonusText(gear))
@@ -303,23 +450,42 @@ local function equipGear(player, gearId)
 		return false, "You don't own this yet"
 	end
 	PlayerData.Set(player, "Camera", gearId)
+	refreshHeldCamera(player)
 	return true, ("%s %s equipped!"):format(gear.Emoji, gear.Name)
 end
 
 ---------------------------------------------------------------------
 
+local function onPlayerAdded(player)
+	player:SetAttribute("HoldingCamera", false)
+	player.CharacterAdded:Connect(function()
+		player:SetAttribute("HoldingCamera", false)
+		local session = sessions[player]
+		if session and session.Stage == "Recording" then
+			session.Stage = "Idle"
+		end
+	end)
+end
+
 function VideoService.Start(remoteTable, stations)
 	remotes = remoteTable
 
-	stations.Camera.Triggered:Connect(onCamera)
+	stations.CameraDesk.Triggered:Connect(onCameraDesk)
 	stations.PC.Triggered:Connect(onPC)
-	remotes.ShopOpened.OnServerEvent:Connect(onShopOpened)
 
+	remotes.RequestRecording.OnServerEvent:Connect(VideoService.RequestRecording)
+	remotes.ShopOpened.OnServerEvent:Connect(onShopOpened)
 	remotes.SubmitRecording.OnServerInvoke = submitRecording
+	remotes.GetChannel.OnServerInvoke = getChannel
+	remotes.GetUploadOptions.OnServerInvoke = getUploadOptions
 	remotes.UploadVideo.OnServerInvoke = uploadVideo
 	remotes.BuyGear.OnServerInvoke = buyGear
 	remotes.EquipGear.OnServerInvoke = equipGear
 
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		sessions[player] = nil
 	end)

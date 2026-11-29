@@ -40,6 +40,16 @@ function Config.GetGear(id)
 	return nil
 end
 
+-- Camera ka model (haath mein aur desk pe) kaisa dikhega
+Config.CameraModels = {
+	Phone = { Size = Vector3.new(0.5, 0.9, 0.15), Color = Color3.fromRGB(15, 15, 15) },
+	Webcam = { Size = Vector3.new(0.9, 0.6, 0.6), Color = Color3.fromRGB(60, 60, 70) },
+	VlogCam = { Size = Vector3.new(1.1, 0.8, 0.8), Color = Color3.fromRGB(20, 20, 20) },
+}
+
+-- Game ke andar ka video platform (real brand ka naam use nahi karte)
+Config.PlatformName = "ViewTube"
+
 -- Shop mein dikhne wala bonus text
 function Config.GearBonusText(gear)
 	if gear.Kind == "Accessory" then

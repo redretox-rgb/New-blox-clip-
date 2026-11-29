@@ -15,10 +15,11 @@ local DEFAULT_DATA = {
 	Subscribers = 0,
 	Views = 0,
 	Era = 1,
-	TutorialStep = 1, -- 1-4 = tutorial chal raha hai, 5 = khatam
+	TutorialStep = 1, -- 1-5 = tutorial chal raha hai, 6 = khatam
 	Camera = "Phone", -- equipped camera
 	OwnedGear = { Phone = true },
 	VideosPosted = 0,
+	RecentVideos = {}, -- last 5 videos { Title, Views }
 }
 
 -- Ye values leaderboard (Tab key wali list) mein dikhengi
