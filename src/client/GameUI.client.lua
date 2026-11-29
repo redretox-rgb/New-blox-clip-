@@ -1266,14 +1266,22 @@ end)
 
 ---------------------------------------------------------------------
 -- SHOP: 💵 GEAR (11 categories × 8 levels) + 💎 EXCLUSIVE (Robux)
--- Gear tab mein upar category bar hai jo right ki taraf swipe/scroll hoti hai.
+--   • Upar category bar (right slide)
+--   • Products lambe (vertical) cards mein, ek line mein. Right slide = aur products
+--   • ◀ ▶ arrows, upar paisa, equipped pe gold border, locked pe 🔒
 ---------------------------------------------------------------------
 
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local BUY_GREEN = Color3.fromRGB(70, 210, 70)
+local CANT_AFFORD = Color3.fromRGB(230, 90, 90)
 local CARD_DISABLED = Color3.fromRGB(140, 140, 150)
 local OUTLINE = Color3.fromRGB(20, 20, 30)
+local GOLD = Color3.fromRGB(255, 205, 40)
+
+local CARD_WIDTH = 190
+local CARD_HEIGHT = 318
+local CARD_GAP = 14
 
 local function strokeBorder(target, thickness)
 	return create("UIStroke", { Color = OUTLINE, Thickness = thickness or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = target })
@@ -1293,14 +1301,11 @@ local function tierGradient(tier)
 	if info.Rainbow then
 		return RAINBOW
 	end
-	local base = info.Color
-	if tier == 3 then
-		base = Color3.fromRGB(90, 95, 120)
-	end
-	return ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.25), base:Lerp(Color3.new(0, 0, 0), 0.25))
+	local base = tier == 3 and Color3.fromRGB(90, 95, 120) or info.Color
+	return ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.3), base:Lerp(Color3.new(0, 0, 0), 0.3))
 end
 
-local shopModal = newModal(700, 540, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
+local shopModal = newModal(760, 540, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
 shopModal:FindFirstChildOfClass("UIStroke").Color = OUTLINE
 shopModal:FindFirstChildOfClass("UIStroke").Thickness = 4
 closeButton(shopModal)
@@ -1321,10 +1326,21 @@ local function bigTitle(parent, text, color1, color2)
 end
 bigTitle(shopModal, "🛒 Creator Shop!", Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 150, 20))
 
+-- Upar-left: aapka paisa
+local shopMoney = outlined(label({
+	Font = THEME.TitleFont,
+	TextColor3 = Color3.fromRGB(120, 235, 70),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.fromOffset(150, 34),
+	Position = UDim2.fromOffset(18, 46),
+	MaxTextSize = 28,
+	Parent = shopModal,
+}), 3)
+
 local shopStatus = outlined(label({
 	Font = THEME.TitleFont,
 	Size = UDim2.new(1, -40, 0, 26),
-	Position = UDim2.new(0, 20, 1, -36),
+	Position = UDim2.new(0, 20, 1, -34),
 	MaxTextSize = 20,
 	Parent = shopModal,
 }), 2)
@@ -1333,6 +1349,7 @@ local function setShopStatus(text, good)
 	shopStatus.Text = text
 end
 
+-- Vertical scroll (Tasks section use karta hai)
 local function scrollArea(parent, top)
 	return create("ScrollingFrame", {
 		Size = UDim2.new(1, -24, 1, -(top + 48)),
@@ -1356,62 +1373,96 @@ local function scrollArea(parent, top)
 	})
 end
 
--- Category bar (sirf Gear tab mein): right ki taraf scroll hoti hai
-local categoryBar = create("ScrollingFrame", {
-	Size = UDim2.new(1, -24, 0, 54),
-	Position = UDim2.fromOffset(12, 92),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	ScrollBarThickness = 4,
-	ScrollBarImageColor3 = Color3.fromRGB(150, 150, 160),
-	CanvasSize = UDim2.new(),
-	AutomaticCanvasSize = Enum.AutomaticSize.X,
-	ScrollingDirection = Enum.ScrollingDirection.X,
-	Visible = false,
-	Parent = shopModal,
-}, {
-	create("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 8),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-	}),
-	create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 40) }),
-})
--- "Aur bhi hai →" hint
-local swipeHint = outlined(label({
-	Text = "▶",
-	Font = THEME.TitleFont,
-	TextColor3 = Color3.fromRGB(255, 255, 255),
-	Size = UDim2.fromOffset(30, 40),
-	Position = UDim2.new(1, -42, 0, 99),
-	MaxTextSize = 26,
-	ZIndex = 7,
-	Visible = false,
-	Parent = shopModal,
-}), 2.5)
-TweenService:Create(
-	swipeHint,
-	TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-	{ Position = UDim2.new(1, -34, 0, 99) }
-):Play()
-categoryBar:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-	local maxX = categoryBar.AbsoluteCanvasSize.X - categoryBar.AbsoluteWindowSize.X
-	swipeHint.TextTransparency = categoryBar.CanvasPosition.X >= maxX - 4 and 1 or 0
-end)
+-- Horizontal row (right slide) + ◀ ▶ arrows
+local function slider(parent, top, height, gap, sidePad)
+	local frame = create("ScrollingFrame", {
+		Size = UDim2.new(1, -2 * sidePad, 0, height),
+		Position = UDim2.fromOffset(sidePad, top),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 5,
+		ScrollBarImageColor3 = Color3.fromRGB(150, 150, 160),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		Visible = false,
+		Parent = parent,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, gap),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+		create("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+	})
 
-local gearScroll = scrollArea(shopModal, 150)
-local exclusiveScroll = scrollArea(shopModal, 96)
+	local function scrollBy(amount)
+		local maxX = math.max(0, frame.AbsoluteCanvasSize.X - frame.AbsoluteWindowSize.X)
+		local target = math.clamp(frame.CanvasPosition.X + amount, 0, maxX)
+		tween(frame, 0.3, { CanvasPosition = Vector2.new(target, 0) })
+	end
+
+	local arrows = {}
+	for _, side in { -1, 1 } do
+		local arrowButton = button({
+			Text = side < 0 and "◀" or "▶",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(34, 34),
+			Position = side < 0 and UDim2.fromOffset(sidePad - 4, top + height / 2) or UDim2.new(1, -(sidePad - 4), 0, top + height / 2),
+			Color = Color3.fromRGB(255, 255, 255),
+			TextColor3 = OUTLINE,
+			MaxTextSize = 18,
+			Radius = 17,
+			ZIndex = 9,
+			Visible = false,
+			Parent = parent,
+		}, function()
+			scrollBy(side * frame.AbsoluteWindowSize.X * 0.7)
+		end)
+		strokeBorder(arrowButton, 2.5)
+		arrows[side] = arrowButton
+	end
+
+	local active = false
+	local function updateArrows()
+		local maxX = frame.AbsoluteCanvasSize.X - frame.AbsoluteWindowSize.X
+		arrows[-1].Visible = active and frame.CanvasPosition.X > 4
+		arrows[1].Visible = active and frame.CanvasPosition.X < maxX - 4
+	end
+	frame:GetPropertyChangedSignal("CanvasPosition"):Connect(updateArrows)
+	frame:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(updateArrows)
+
+	return {
+		Frame = frame,
+		SetVisible = function(visible)
+			active = visible
+			frame.Visible = visible
+			updateArrows()
+		end,
+		ScrollTo = function(x)
+			-- Layout ek frame baad banta hai, isliye thoda ruk ke scroll karo
+			task.delay(0.05, function()
+				local maxX = math.max(0, frame.AbsoluteCanvasSize.X - frame.AbsoluteWindowSize.X)
+				frame.CanvasPosition = Vector2.new(math.clamp(x, 0, maxX), 0)
+				updateArrows()
+			end)
+		end,
+	}
+end
+
+local categorySlider = slider(shopModal, 90, 50, 8, 24)
+local gearSlider = slider(shopModal, 148, CARD_HEIGHT + 14, CARD_GAP, 24)
+local exclusiveSlider = slider(shopModal, 100, CARD_HEIGHT + 14, CARD_GAP, 24)
 
 -- Tabs
 local tabs = {}
 local currentTab = "Gear"
 local function selectTab(name)
 	currentTab = name
-	gearScroll.Visible = name == "Gear"
-	categoryBar.Visible = name == "Gear"
-	swipeHint.Visible = name == "Gear"
-	exclusiveScroll.Visible = name == "Exclusive"
+	categorySlider.SetVisible(name == "Gear")
+	gearSlider.SetVisible(name == "Gear")
+	exclusiveSlider.SetVisible(name == "Exclusive")
 	for tabName, tab in tabs do
 		local active = tabName == name
 		tab.BackgroundColor3 = active and (tabName == "Gear" and BUY_GREEN or Color3.fromRGB(80, 150, 255)) or Color3.fromRGB(200, 200, 210)
@@ -1420,7 +1471,7 @@ end
 local function tabButton(name, text, x)
 	local tab = button({
 		Text = text,
-		Size = UDim2.fromOffset(190, 42),
+		Size = UDim2.fromOffset(180, 40),
 		Position = UDim2.new(0.5, x, 0, 42),
 		MaxTextSize = 22,
 		Parent = shopModal,
@@ -1431,89 +1482,177 @@ local function tabButton(name, text, x)
 	tab.TextStrokeTransparency = 0
 	tabs[name] = tab
 end
-tabButton("Gear", "💵 GEAR", -196)
+tabButton("Gear", "💵 GEAR", -186)
 tabButton("Exclusive", "💎 EXCLUSIVE", 6)
 
--- Ek bada card (store style)
-local function shopCard(parent, order, opts, onClick)
-	local cardFrame = create("Frame", {
+-- Ek lamba (vertical) product card
+local function productCard(parent, order, opts, onClick)
+	local holder = create("Frame", {
 		LayoutOrder = order,
-		Size = UDim2.new(1, -16, 0, 126),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
+		BackgroundTransparency = 1,
 		Parent = parent,
-	}, {
-		corner(18),
-		create("UIGradient", { Color = opts.Gradient or ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = opts.Gradient and 0 or 90 }),
 	})
-	strokeBorder(cardFrame)
-	label({ Text = opts.Emoji, Rotation = -8, Size = UDim2.fromOffset(96, 96), Position = UDim2.fromOffset(14, 8), MaxTextSize = 76, Parent = cardFrame })
+	local cardScale = create("UIScale", { Parent = holder })
+	local cardFrame = create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Parent = holder,
+	}, {
+		corner(20),
+		create("UIGradient", { Color = opts.Gradient or ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = opts.Gradient and 45 or 90 }),
+	})
+	local cardStroke = strokeBorder(cardFrame, 3)
+
+	-- Top pill (level / ribbon)
+	if opts.TopText then
+		local pill = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Size = UDim2.fromOffset(CARD_WIDTH - 36, 24),
+			Position = UDim2.new(0.5, 0, 0, 10),
+			BackgroundColor3 = OUTLINE,
+			BackgroundTransparency = 0.25,
+			Parent = cardFrame,
+		}, { corner(12) })
+		outlined(label({
+			Text = opts.TopText,
+			Font = THEME.TitleFont,
+			TextColor3 = opts.TopColor or Color3.fromRGB(255, 255, 255),
+			Size = UDim2.new(1, -10, 1, -4),
+			Position = UDim2.fromOffset(5, 2),
+			MaxTextSize = 14,
+			Parent = pill,
+		}), 1)
+	end
+
+	-- Bada icon (halka sa upar-neeche hilta hai)
+	local icon = label({
+		Text = opts.Emoji,
+		Rotation = -6,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(110, 100),
+		Position = UDim2.new(0.5, 0, 0, 40),
+		MaxTextSize = 82,
+		Parent = cardFrame,
+	})
+	TweenService:Create(
+		icon,
+		TweenInfo.new(1.2 + (order % 3) * 0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Rotation = 6, Position = UDim2.new(0.5, 0, 0, 34) }
+	):Play()
 	if opts.Badge then
 		outlined(label({
 			Text = opts.Badge,
 			Font = THEME.TitleFont,
 			Rotation = -12,
 			Size = UDim2.fromOffset(56, 40),
-			Position = UDim2.fromOffset(78, 74),
+			Position = UDim2.new(0.5, 22, 0, 104),
 			MaxTextSize = 34,
 			Parent = cardFrame,
 		}), 3)
 	end
-	if opts.TierName then
-		local pill = create("Frame", {
-			Size = UDim2.fromOffset(112, 22),
-			Position = UDim2.fromOffset(6, 98),
-			BackgroundColor3 = Color3.fromRGB(20, 20, 30),
-			BackgroundTransparency = 0.25,
-			Parent = cardFrame,
-		}, { corner(11) })
-		outlined(label({
-			Text = opts.TierName,
-			Font = THEME.TitleFont,
-			TextColor3 = opts.TierColor or Color3.fromRGB(255, 255, 255),
-			Size = UDim2.new(1, -8, 1, -4),
-			Position = UDim2.fromOffset(4, 2),
-			MaxTextSize = 13,
-			Parent = pill,
-		}), 1)
-	end
+
 	outlined(label({
 		Text = opts.Title,
 		Font = THEME.TitleFont,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -310, 0, 40),
-		Position = UDim2.fromOffset(128, 10),
-		MaxTextSize = 32,
+		Size = UDim2.new(1, -16, 0, 46),
+		Position = UDim2.fromOffset(8, 146),
+		MaxTextSize = 22,
 		Parent = cardFrame,
-	}), 3)
+	}), 2.5)
 	local description = outlined(label({
 		Text = opts.Description,
 		Font = THEME.TitleFont,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Size = UDim2.new(1, -310, 0, 62),
-		Position = UDim2.fromOffset(128, 54),
-		MaxTextSize = 18,
+		Size = UDim2.new(1, -16, 0, 36),
+		Position = UDim2.fromOffset(8, 194),
+		MaxTextSize = 14,
 		Parent = cardFrame,
+	}), 1.5)
+
+	-- Bonus chip
+	if opts.Bonus then
+		local chip = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Size = UDim2.fromOffset(CARD_WIDTH - 40, 26),
+			Position = UDim2.new(0.5, 0, 0, 234),
+			BackgroundColor3 = OUTLINE,
+			BackgroundTransparency = 0.35,
+			Parent = cardFrame,
+		}, { corner(13) })
+		outlined(label({
+			Text = opts.Bonus,
+			Font = THEME.TitleFont,
+			TextColor3 = GOLD,
+			Size = UDim2.new(1, -10, 1, -4),
+			Position = UDim2.fromOffset(5, 2),
+			MaxTextSize = 16,
+			Parent = chip,
+		}), 1)
+	end
+
+	-- Locked overlay
+	local overlay = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 262),
+		BackgroundColor3 = Color3.fromRGB(10, 10, 15),
+		BackgroundTransparency = 0.45,
+		Visible = false,
+		ZIndex = 3,
+		Parent = cardFrame,
+	}, { corner(20) })
+	local overlayText = outlined(label({
+		Font = THEME.TitleFont,
+		Size = UDim2.new(1, -20, 0, 90),
+		Position = UDim2.fromOffset(10, 80),
+		MaxTextSize = 20,
+		ZIndex = 4,
+		Parent = overlay,
 	}), 2)
+
 	local action = button({
 		Text = "",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromOffset(160, 60),
-		Position = UDim2.new(1, -16, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, -20, 0, 46),
+		Position = UDim2.new(0.5, 0, 1, -10),
 		Color = BUY_GREEN,
-		MaxTextSize = 28,
+		MaxTextSize = 24,
 		Radius = 12,
+		ZIndex = 5,
 		Parent = cardFrame,
 	}, onClick)
 	action.TextStrokeTransparency = 0
 	strokeBorder(action)
-	return action, description
+
+	holder.MouseEnter:Connect(function()
+		tween(cardScale, 0.12, { Scale = 1.03 })
+	end)
+	holder.MouseLeave:Connect(function()
+		tween(cardScale, 0.12, { Scale = 1 })
+	end)
+
+	return {
+		Button = action,
+		Description = description,
+		Stroke = cardStroke,
+		Overlay = overlay,
+		OverlayText = overlayText,
+		Bounce = function()
+			cardScale.Scale = 1.12
+			tween(cardScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+		end,
+	}
 end
 
--- 💵 GEAR: category chips + items
+local function setButton(card, text, color, disabled)
+	card.Button.Text = text
+	card.Button.BackgroundColor3 = color
+	card.Button:SetAttribute("Disabled", disabled)
+end
+
+-- 💵 GEAR
 local currentCategory = Config.GearCategories[1].Id
 local categoryChips = {}
-local gearButtons = {} -- [itemId] = button (sirf current category)
+local gearCards = {} -- [itemId] = card (sirf current category)
 
 local function gearAction(item)
 	local owned = player:GetAttribute("Owns_" .. item.Id)
@@ -1523,36 +1662,43 @@ local function gearAction(item)
 	end)
 	if ok then
 		setShopStatus(tostring(message or ""), success)
-	end
-end
-
-local function refreshGearButtons()
-	local money = player:GetAttribute("Money") or 0
-	for itemId, action in gearButtons do
-		local item = Config.GetGear(itemId)
-		local owned = player:GetAttribute("Owns_" .. itemId)
-		local previousOwned = item.Tier == 1 or player:GetAttribute("Owns_" .. item.Category .. "_" .. (item.Tier - 1))
-		if player:GetAttribute("Equip_" .. item.Category) == itemId then
-			action.Text = "✅ EQUIPPED"
-			action.BackgroundColor3 = CARD_DISABLED
-			action:SetAttribute("Disabled", true)
-		elseif owned then
-			action.Text = "EQUIP"
-			action.BackgroundColor3 = Color3.fromRGB(80, 150, 255)
-			action:SetAttribute("Disabled", false)
-		elseif not previousOwned then
-			action.Text = "🔒 $" .. fmt(item.Price)
-			action.BackgroundColor3 = Color3.fromRGB(110, 110, 120)
-			action:SetAttribute("Disabled", false)
-		else
-			action.Text = "$" .. fmt(item.Price)
-			action.BackgroundColor3 = money >= item.Price and BUY_GREEN or Color3.fromRGB(230, 90, 90)
-			action:SetAttribute("Disabled", false)
+		if success and gearCards[item.Id] then
+			gearCards[item.Id].Bounce()
 		end
 	end
 end
 
-local function showCategory(categoryId)
+local function refreshGearCards()
+	local money = player:GetAttribute("Money") or 0
+	for itemId, card in gearCards do
+		local item = Config.GetGear(itemId)
+		local owned = player:GetAttribute("Owns_" .. itemId)
+		local equipped = player:GetAttribute("Equip_" .. item.Category) == itemId
+		local previous = item.Tier > 1 and Config.GetGear(item.Category .. "_" .. (item.Tier - 1))
+		local unlocked = not previous or player:GetAttribute("Owns_" .. previous.Id)
+
+		card.Stroke.Color = equipped and GOLD or OUTLINE
+		card.Stroke.Thickness = equipped and 5 or 3
+		card.Overlay.Visible = not owned and not unlocked
+		if previous then
+			card.OverlayText.Text = "🔒\nBuy " .. previous.Name .. " first"
+		end
+
+		if equipped then
+			setButton(card, "✅ EQUIPPED", CARD_DISABLED, true)
+		elseif owned then
+			setButton(card, "EQUIP", Color3.fromRGB(80, 150, 255), false)
+		elseif not unlocked then
+			setButton(card, "🔒 $" .. fmt(item.Price), Color3.fromRGB(110, 110, 120), false)
+		elseif money >= item.Price then
+			setButton(card, "BUY $" .. fmt(item.Price), BUY_GREEN, false)
+		else
+			setButton(card, "Need $" .. fmt(item.Price - money), CANT_AFFORD, false)
+		end
+	end
+end
+
+local function showCategory(categoryId, autoScroll)
 	currentCategory = categoryId
 	for id, chip in categoryChips do
 		local active = id == categoryId
@@ -1560,42 +1706,48 @@ local function showCategory(categoryId)
 		chip.TextColor3 = active and Color3.fromRGB(255, 255, 255) or THEME.DarkText
 		chip.TextStrokeTransparency = active and 0 or 1
 	end
-	for _, child in gearScroll:GetChildren() do
+	for _, child in gearSlider.Frame:GetChildren() do
 		if child:IsA("Frame") then
 			child:Destroy()
 		end
 	end
-	gearButtons = {}
+	gearCards = {}
 	local category = Config.GetCategory(categoryId)
 	for _, itemId in category.ItemIds do
 		local item = Config.GetGear(itemId)
 		local tier = Config.Tiers[item.Tier]
-		local action = shopCard(gearScroll, item.Tier, {
+		gearCards[itemId] = productCard(gearSlider.Frame, item.Tier, {
 			Emoji = (tier.Brainrot and "🧠" or "") .. item.Emoji,
+			TopText = ("LV %d · %s"):format(item.Tier, tier.Name),
+			TopColor = tier.Rainbow and GOLD or tier.Color:Lerp(Color3.new(1, 1, 1), 0.4),
 			Title = item.Name,
-			Description = item.Description .. "\n" .. Config.GearBonusText(item),
+			Description = item.Description,
+			Bonus = item.Tier == 1 and "⭐ STARTER" or ("📈 x%s VIEWS"):format(tostring(item.Multiplier)),
 			Gradient = tierGradient(item.Tier),
-			TierName = ("LV %d · %s"):format(item.Tier, tier.Name),
-			TierColor = tier.Rainbow and Color3.fromRGB(255, 230, 90) or tier.Color:Lerp(Color3.new(1, 1, 1), 0.35),
 		}, function()
 			gearAction(item)
 		end)
-		gearButtons[itemId] = action
 	end
-	gearScroll.CanvasPosition = Vector2.zero
-	refreshGearButtons()
+	refreshGearCards()
+
+	-- Equipped item ke baad wala card dikhao (agla upgrade)
+	if autoScroll ~= false then
+		local equipped = Config.GetGear(player:GetAttribute("Equip_" .. categoryId) or "")
+		local index = equipped and math.max(0, equipped.Tier - 1) or 0
+		gearSlider.ScrollTo(index * (CARD_WIDTH + CARD_GAP))
+	end
 end
 
 for index, category in Config.GearCategories do
 	local chip = button({
 		LayoutOrder = index,
 		Text = category.Emoji .. " " .. category.Name,
-		Size = UDim2.fromOffset(128, 42),
+		Size = UDim2.fromOffset(122, 40),
 		Color = Color3.fromRGB(235, 235, 242),
 		TextColor3 = THEME.DarkText,
-		MaxTextSize = 19,
-		Radius = 21,
-		Parent = categoryBar,
+		MaxTextSize = 18,
+		Radius = 20,
+		Parent = categorySlider.Frame,
 	}, function()
 		showCategory(category.Id)
 	end)
@@ -1604,6 +1756,8 @@ for index, category in Config.GearCategories do
 end
 
 -- 💎 EXCLUSIVE (Robux)
+local RIBBONS = { DoubleViews = "🔥 POPULAR", VIP = "👑 BEST VALUE", ViralBoost = "⚡ HOT" }
+
 local function promptRobux(item, isPass)
 	if not item.Id or item.Id == 0 then
 		setShopStatus("⚙️ Not set up yet! Add the ID in Config.lua", false)
@@ -1621,17 +1775,20 @@ local function promptRobux(item, isPass)
 	end
 end
 
-local passButtons = {}
-local productButtons = {}
+local passCards = {}
+local productCards = {}
 do
 	local order = 0
 	for _, pass in Config.GamePasses do
 		order += 1
-		passButtons[pass.Key] = shopCard(exclusiveScroll, order, {
+		passCards[pass.Key] = productCard(exclusiveSlider.Frame, order, {
 			Emoji = pass.Emoji,
 			Badge = pass.Badge,
+			TopText = RIBBONS[pass.Key] or "♾️ FOREVER",
+			TopColor = GOLD,
 			Title = pass.Name,
 			Description = pass.Description,
+			Bonus = "♾️ PERMANENT",
 			Colors = pass.Colors,
 		}, function()
 			if not player:GetAttribute("Pass_" .. pass.Key) then
@@ -1641,38 +1798,43 @@ do
 	end
 	for _, product in Config.Products do
 		order += 1
-		local action, description = shopCard(exclusiveScroll, order, {
-			Emoji = product.Emoji,
-			Badge = product.Badge,
-			Title = product.Name,
-			Description = product.Description,
-			Colors = product.Colors,
-		}, function()
-			promptRobux(product, false)
-		end)
-		productButtons[product.Key] = { Button = action, Description = description, Product = product }
+		productCards[product.Key] = {
+			Card = productCard(exclusiveSlider.Frame, order, {
+				Emoji = product.Emoji,
+				Badge = product.Badge,
+				TopText = RIBBONS[product.Key] or "🔁 BUY ANYTIME",
+				TopColor = GOLD,
+				Title = product.Name,
+				Description = product.Description,
+				Bonus = "🔁 REPEATABLE",
+				Colors = product.Colors,
+			}, function()
+				promptRobux(product, false)
+			end),
+			Product = product,
+		}
 	end
 end
 
 local function refreshShop()
-	refreshGearButtons()
+	shopMoney.Text = "💵 $" .. fmt(player:GetAttribute("Money") or 0)
+	refreshGearCards()
 	for _, pass in Config.GamePasses do
-		local action = passButtons[pass.Key]
-		if player:GetAttribute("Pass_" .. pass.Key) then
-			action.Text = "✅ OWNED"
-			action.BackgroundColor3 = CARD_DISABLED
-			action:SetAttribute("Disabled", true)
+		local card = passCards[pass.Key]
+		local owned = player:GetAttribute("Pass_" .. pass.Key)
+		card.Stroke.Color = owned and GOLD or OUTLINE
+		card.Stroke.Thickness = owned and 5 or 3
+		if owned then
+			setButton(card, "✅ OWNED", CARD_DISABLED, true)
 		else
-			action.Text = "R$ " .. pass.Price
-			action.BackgroundColor3 = BUY_GREEN
-			action:SetAttribute("Disabled", false)
+			setButton(card, "R$ " .. pass.Price, BUY_GREEN, false)
 		end
 	end
-	for _, entry in productButtons do
-		entry.Button.Text = "R$ " .. entry.Product.Price
+	for _, entry in productCards do
+		setButton(entry.Card, "R$ " .. entry.Product.Price, BUY_GREEN, false)
 		if entry.Product.Key == "ViralBoost" then
 			local boosts = player:GetAttribute("ViralBoosts") or 0
-			entry.Description.Text = entry.Product.Description .. (boosts > 0 and ("\n🚀 You have " .. boosts .. " ready!") or "")
+			entry.Card.Description.Text = boosts > 0 and ("🚀 You have " .. boosts .. " ready!") or entry.Product.Description
 		end
 	end
 end
@@ -1683,10 +1845,10 @@ local function openShop()
 		return
 	end
 	shopStatus.Text = ""
+	showModal(shopModal)
+	selectTab(currentTab)
 	showCategory(currentCategory)
 	refreshShop()
-	selectTab(currentTab)
-	showModal(shopModal)
 	R.ShopOpened:FireServer()
 end
 
@@ -2353,13 +2515,14 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
--- PC se udte hue gains: chhote saaf pills  (+12 👀  +3 👥  +$6)
+-- PC se udte hue gains: chhota saaf text, ek ke baad ek (0.5 sec gap)
+--   +13 VIEWS → (0.5s) → +2 SUBS → (0.5s) → +$6
 ---------------------------------------------------------------------
 
 local FLOATERS = {
-	Views = { Prefix = "+", Suffix = " 👀", X = -1.4 },
-	Subscribers = { Prefix = "+", Suffix = " 👥", X = 0 },
-	Money = { Prefix = "+$", Suffix = "", X = 1.4 },
+	Views = { Delay = 0, Format = "+%s VIEWS", X = -0.9 },
+	Subscribers = { Delay = 0.5, Format = "+%s SUBS", X = 0 },
+	Money = { Delay = 1, Format = "+$%s", X = 0.9 },
 }
 
 local lastValues = {}
@@ -2374,40 +2537,43 @@ local function spawnFloater(field, amount)
 		return
 	end
 	local info = FLOATERS[field]
-	local startOffset = Vector3.new(info.X + rng:NextNumber(-0.25, 0.25), 1.9, 0.4)
+	local startOffset = Vector3.new(info.X, 1.9, 0.3)
+	-- Size studs mein hai, isliye paas ya door se hamesha chhota aur saaf dikhega
 	local billboard = create("BillboardGui", {
 		Adornee = pc,
-		Size = UDim2.fromOffset(84, 24),
+		Size = UDim2.new(2.4, 0, 0.5, 0),
 		StudsOffset = startOffset,
 		AlwaysOnTop = true,
 		LightInfluence = 0,
-		MaxDistance = 70,
+		MaxDistance = 60,
 		Parent = gui,
 	})
-	local pill = create("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(15, 15, 25),
-		BackgroundTransparency = 0.3,
-		Parent = billboard,
-	}, { corner(12) })
 	local text = label({
-		Text = info.Prefix .. fmt(amount) .. info.Suffix,
+		Text = info.Format:format(fmt(amount)),
 		Font = THEME.TitleFont,
 		TextColor3 = STAT_COLORS[field],
-		Size = UDim2.new(1, -8, 1, -4),
-		Position = UDim2.fromOffset(4, 2),
-		MaxTextSize = 15,
-		Parent = pill,
+		TextStrokeColor3 = Color3.fromRGB(10, 10, 15),
+		TextStrokeTransparency = 0.15,
+		Size = UDim2.fromScale(1, 1),
+		MaxTextSize = 40,
+		Parent = billboard,
 	})
-	local scale = create("UIScale", { Scale = 0.5, Parent = pill })
-	tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
-	tween(billboard, 1.3, { StudsOffset = startOffset + Vector3.new(0, 2.4, 0) })
-	task.delay(0.8, function()
-		tween(pill, 0.45, { BackgroundTransparency = 1 })
-		tween(text, 0.45, { TextTransparency = 1 })
+	text.TextTransparency = 1
+	text.TextStrokeTransparency = 1
+	tween(text, 0.15, { TextTransparency = 0, TextStrokeTransparency = 0.15 })
+	tween(billboard, 1.4, { StudsOffset = startOffset + Vector3.new(0, 1.8, 0) })
+	task.delay(0.9, function()
+		tween(text, 0.45, { TextTransparency = 1, TextStrokeTransparency = 1 })
 	end)
-	task.delay(1.35, function()
+	task.delay(1.45, function()
 		billboard:Destroy()
+	end)
+end
+
+local function queueFloater(field, amount)
+	task.delay(FLOATERS[field].Delay, function()
+		spawnFloater(field, amount)
+		pulseStat(field)
 	end)
 end
 
@@ -2474,8 +2640,7 @@ player.AttributeChanged:Connect(function(name)
 		local delta = value - (lastValues[name] or 0)
 		lastValues[name] = value
 		if delta > 0 then
-			spawnFloater(name, delta)
-			pulseStat(name)
+			queueFloater(name, delta)
 		end
 	end
 	if name == "HoldingCamera" or name:sub(1, 6) == "Equip_" then
