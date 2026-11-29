@@ -1,7 +1,9 @@
 -- MapBuilder (ModuleScript)
 -- Era 1 ka bedroom code se banata hai: bed, desk, PC, camera, ring light, gear shelf.
 -- Baad mein aap Studio mein khud ka sundar map bana sakte ho. Bas parts ke naam same rakhna:
---   CameraStation, PCStation, ShopShelf, SubCounter
+--   CameraStation, PCStation, SubCounter
+-- Tripod, ring light aur camera ka model client (GameUI) har player ke liye alag banata hai,
+-- kyunki har player ka gear alag hai.
 
 local MapBuilder = {}
 
@@ -117,27 +119,9 @@ function MapBuilder.Build()
 	part({ Name = "ChairSeat", Size = Vector3.new(3, 0.5, 3), Position = Vector3.new(9, 2.75, -10), Color = Color3.fromRGB(200, 40, 60), Parent = map })
 	part({ Name = "ChairBack", Size = Vector3.new(3, 3, 0.5), Position = Vector3.new(9, 4.75, -8.75), Color = Color3.fromRGB(200, 40, 60), Parent = map })
 
-	-- Camera tripod + ring light
-	part({ Name = "TripodBase", Size = Vector3.new(2, 0.3, 2), Position = Vector3.new(0, 1.15, -4), Color = Color3.fromRGB(30, 30, 30), Parent = map })
-	part({ Name = "TripodPole", Size = Vector3.new(0.3, 4.5, 0.3), Position = Vector3.new(0, 3.55, -4), Color = Color3.fromRGB(30, 30, 30), Parent = map })
-	local camera = part({ Name = "CameraStation", Size = Vector3.new(0.8, 1.4, 0.2), Position = Vector3.new(0, 6.4, -4), Color = Color3.fromRGB(10, 10, 10), Parent = map })
-	local ring = part({
-		Name = "RingLight",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.2, 3, 3),
-		CFrame = CFrame.new(0, 6.4, -4.3) * CFrame.Angles(0, math.rad(90), 0),
-		Material = Enum.Material.Neon,
-		Color = WHITE,
-		Parent = map,
-	})
-	local ringGlow = Instance.new("PointLight")
-	ringGlow.Brightness = 1
-	ringGlow.Range = 12
-	ringGlow.Parent = ring
-
-	-- Gear shelf
-	local shelf = part({ Name = "ShopShelf", Size = Vector3.new(2, 8, 8), Position = Vector3.new(15, 5, 4), Material = Enum.Material.Wood, Color = Color3.fromRGB(120, 80, 50), Parent = map })
-	sign(shelf, Enum.NormalId.Left, "🛒\nGEAR SHOP", Color3.fromRGB(120, 80, 50))
+	-- Recording spot: shuru mein phone ek cardboard box pe rakha hai
+	-- (phone/tripod/ring light ka model GameUI banata hai)
+	local camera = part({ Name = "CameraStation", Size = Vector3.new(2, 2, 2), Position = Vector3.new(0, 2, -4), Material = Enum.Material.Cardboard, Color = Color3.fromRGB(190, 150, 100), Parent = map })
 
 	-- Subscriber counter (har player ko apne subs dikhte hain, client update karta hai)
 	local counter = part({ Name = "SubCounter", Size = Vector3.new(12, 3.5, 0.2), Position = Vector3.new(-6, 9.5, -15.9), Color = Color3.fromRGB(20, 20, 30), Parent = map })
@@ -165,9 +149,8 @@ function MapBuilder.Build()
 	map.Parent = workspace
 
 	return {
-		Camera = prompt(camera, "Record Video", "📷 Camera"),
+		Camera = prompt(camera, "Record Video", "🎥 Camera"),
 		PC = prompt(pc, "Edit & Upload", "💻 PC"),
-		Shop = prompt(shelf, "Open Shop", "🛒 Gear Shop"),
 	}
 end
 

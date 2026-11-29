@@ -164,9 +164,16 @@ local function publishVideo(player, option, quality)
 	end
 
 	local v = Config.Video
-	local camera = Config.GetCamera(data.Camera) or Config.Cameras[1]
+	local camera = Config.GetGear(data.Camera) or Config.Gear[1]
+	local accessoryBonus = 1
+	for _, gear in Config.Gear do
+		if gear.Kind == "Accessory" and data.OwnedGear[gear.Id] then
+			accessoryBonus *= gear.Multiplier
+		end
+	end
 	local views = v.BaseViews
 		* camera.Multiplier
+		* accessoryBonus
 		* quality
 		* option.Multiplier
 		* (1 + data.Subscribers / v.SubscriberBonusPer)
@@ -247,19 +254,19 @@ end
 -- Gear shop
 ---------------------------------------------------------------------
 
-local function onShop(player)
-	if not hasCreator(player) then
-		return
+-- Client ne shop khola (tutorial step 4 complete)
+local function onShopOpened(player)
+	local data = PlayerData.Get(player)
+	if data and data.Character then
+		advanceTutorial(player, 4)
 	end
-	advanceTutorial(player, 4)
-	remotes.OpenShop:FireClient(player)
 end
 
 local function buyGear(player, gearId)
 	if type(gearId) ~= "string" then
 		return false, "Invalid item"
 	end
-	local gear = Config.GetCamera(gearId)
+	local gear = Config.GetGear(gearId)
 	if not gear then
 		return false, "Unknown item"
 	end
@@ -279,17 +286,20 @@ local function buyGear(player, gearId)
 
 	PlayerData.Increment(player, "Money", -gear.Price)
 	PlayerData.GiveGear(player, gearId)
-	PlayerData.Set(player, "Camera", gearId)
-	return true, ("%s %s equipped! (%.1fx views)"):format(gear.Emoji, gear.Name, gear.Multiplier)
+	if gear.Kind == "Camera" then
+		PlayerData.Set(player, "Camera", gearId)
+		return true, ("%s %s equipped! (%s)"):format(gear.Emoji, gear.Name, Config.GearBonusText(gear))
+	end
+	return true, ("%s %s added to your room! (%s)"):format(gear.Emoji, gear.Name, Config.GearBonusText(gear))
 end
 
 local function equipGear(player, gearId)
 	if type(gearId) ~= "string" then
 		return false, "Invalid item"
 	end
-	local gear = Config.GetCamera(gearId)
+	local gear = Config.GetGear(gearId)
 	local data = PlayerData.Get(player)
-	if not gear or not data or not data.OwnedGear[gearId] then
+	if not gear or gear.Kind ~= "Camera" or not data or not data.OwnedGear[gearId] then
 		return false, "You don't own this yet"
 	end
 	PlayerData.Set(player, "Camera", gearId)
@@ -303,7 +313,7 @@ function VideoService.Start(remoteTable, stations)
 
 	stations.Camera.Triggered:Connect(onCamera)
 	stations.PC.Triggered:Connect(onPC)
-	stations.Shop.Triggered:Connect(onShop)
+	remotes.ShopOpened.OnServerEvent:Connect(onShopOpened)
 
 	remotes.SubmitRecording.OnServerInvoke = submitRecording
 	remotes.UploadVideo.OnServerInvoke = uploadVideo

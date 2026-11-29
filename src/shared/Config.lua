@@ -18,21 +18,34 @@ Config.Eras = {
 Config.LastPlayableEra = 1
 
 ---------------------------------------------------------------------
--- Cameras (Gear Shop)
+-- Gear Shop
+-- Kind = "Camera": ek time pe ek camera equip hota hai (Multiplier = views x)
+-- Kind = "Accessory": kharidte hi hamesha ka bonus (Multiplier stack hota hai)
+-- Player shuru mein sirf Old Phone ke saath start karta hai, baaki sab khud kamata hai.
 ---------------------------------------------------------------------
-Config.Cameras = {
-	{ Id = "Phone", Name = "Old Phone", Emoji = "📱", Price = 0, Multiplier = 1, Era = 1 },
-	{ Id = "Webcam", Name = "Webcam", Emoji = "📹", Price = 150, Multiplier = 1.6, Era = 1 },
-	{ Id = "VlogCam", Name = "Vlog Camera", Emoji = "📷", Price = 600, Multiplier = 2.5, Era = 1 },
+Config.Gear = {
+	{ Id = "Phone", Kind = "Camera", Name = "Old Phone", Emoji = "📱", Price = 0, Multiplier = 1, Era = 1 },
+	{ Id = "Tripod", Kind = "Accessory", Name = "Tripod", Emoji = "📐", Price = 80, Multiplier = 1.2, Era = 1 },
+	{ Id = "Webcam", Kind = "Camera", Name = "Webcam", Emoji = "📹", Price = 150, Multiplier = 1.6, Era = 1 },
+	{ Id = "RingLight", Kind = "Accessory", Name = "Ring Light", Emoji = "💡", Price = 300, Multiplier = 1.4, Era = 1 },
+	{ Id = "VlogCam", Kind = "Camera", Name = "Vlog Camera", Emoji = "📷", Price = 600, Multiplier = 2.5, Era = 1 },
 }
 
-function Config.GetCamera(id)
-	for _, camera in Config.Cameras do
-		if camera.Id == id then
-			return camera
+function Config.GetGear(id)
+	for _, gear in Config.Gear do
+		if gear.Id == id then
+			return gear
 		end
 	end
 	return nil
+end
+
+-- Shop mein dikhne wala bonus text
+function Config.GearBonusText(gear)
+	if gear.Kind == "Accessory" then
+		return ("+%d%% views (forever)"):format(math.floor((gear.Multiplier - 1) * 100 + 0.5))
+	end
+	return ("%.1fx views"):format(gear.Multiplier)
 end
 
 ---------------------------------------------------------------------

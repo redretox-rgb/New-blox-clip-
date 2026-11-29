@@ -1,7 +1,8 @@
 -- GameUI (LocalScript)
 -- Creator choose karne ke baad ki saari UI:
 --   HUD (money/subs/views + Era progress), tutorial tasks + chamakta arrow,
---   recording mini-game, Edit & Upload screen, Gear Shop, live views card, notifications.
+--   recording mini-game, Edit & Upload screen, Gear Shop, live views card, notifications,
+--   aur room mein player ka apna gear (phone/webcam, tripod, ring light).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +15,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local R = {}
-for _, name in { "Notify", "StartRecording", "SubmitRecording", "OpenEditor", "UploadVideo", "VideoProgress", "OpenShop", "BuyGear", "EquipGear" } do
+for _, name in { "Notify", "StartRecording", "SubmitRecording", "OpenEditor", "UploadVideo", "VideoProgress", "ShopOpened", "BuyGear", "EquipGear" } do
 	R[name] = Remotes:WaitForChild(name)
 end
 
@@ -46,7 +47,7 @@ local TUTORIAL = {
 	{ Text = "Go to your camera 📷 and record a video", Target = "CameraStation" },
 	{ Text = "Go to your PC 💻 to edit & upload", Target = "PCStation" },
 	{ Text = "Watch the views roll in! 👀", Target = nil },
-	{ Text = "Check out the Gear Shop 🛒", Target = "ShopShelf" },
+	{ Text = "Open the 🛒 SHOP (button on the left) to see what you can earn", Target = nil },
 }
 
 -- Creator choose hone tak wait karo (IntroUI pehle chalega)
@@ -694,7 +695,7 @@ end)
 -- Gear Shop
 ---------------------------------------------------------------------
 
-local shopModal = newModal(540, 120 + #Config.Cameras * 70)
+local shopModal = newModal(540, 120 + #Config.Gear * 70)
 closeButton(shopModal)
 label({
 	Text = "🛒 GEAR SHOP",
@@ -713,7 +714,7 @@ local shopStatus = label({
 })
 
 local shopRows = {}
-for index, gear in Config.Cameras do
+for index, gear in Config.Gear do
 	local row = create("Frame", {
 		Size = UDim2.new(1, -40, 0, 60),
 		Position = UDim2.fromOffset(20, 64 + (index - 1) * 70),
@@ -737,7 +738,7 @@ for index, gear in Config.Cameras do
 		Parent = row,
 	})
 	label({
-		Text = ("%.1fx views"):format(gear.Multiplier),
+		Text = Config.GearBonusText(gear),
 		TextColor3 = THEME.Muted,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Size = UDim2.new(1, -230, 0, 20),
@@ -768,9 +769,13 @@ end
 
 local function refreshShop()
 	local money = player:GetAttribute("Money") or 0
-	for _, gear in Config.Cameras do
+	for _, gear in Config.Gear do
 		local action = shopRows[gear.Id]
-		if player:GetAttribute("Camera") == gear.Id then
+		if gear.Kind == "Accessory" and player:GetAttribute("Owns_" .. gear.Id) then
+			action.Text = "✅ OWNED"
+			action.BackgroundColor3 = THEME.Disabled
+			action:SetAttribute("Disabled", true)
+		elseif player:GetAttribute("Camera") == gear.Id then
 			action.Text = "✅ EQUIPPED"
 			action.BackgroundColor3 = THEME.Disabled
 			action:SetAttribute("Disabled", true)
@@ -786,11 +791,44 @@ local function refreshShop()
 	end
 end
 
-R.OpenShop.OnClientEvent:Connect(function()
+local function openShop()
+	if shopModal.Visible then
+		hideModal(shopModal)
+		return
+	end
 	shopStatus.Text = ""
 	refreshShop()
 	showModal(shopModal)
-end)
+	R.ShopOpened:FireServer()
+end
+
+-- 🛒 SHOP button (task box ke upar)
+local shopButtonHolder = autoScale(create("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 12, 0.55, -76),
+	Size = UDim2.fromOffset(140, 48),
+	BackgroundTransparency = 1,
+	Parent = gui,
+}))
+local shopButton = button({
+	Text = "🛒 SHOP",
+	Size = UDim2.fromScale(1, 1),
+	Color = THEME.Good,
+	MaxTextSize = 26,
+	Parent = shopButtonHolder,
+}, openShop)
+local shopButtonStroke = create("UIStroke", {
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Color = THEME.Gold,
+	Thickness = 4,
+	Transparency = 1,
+	Parent = shopButton,
+})
+local shopPulse = TweenService:Create(
+	shopButtonStroke,
+	TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{ Transparency = 0 }
+)
 
 ---------------------------------------------------------------------
 -- Tutorial arrow (player se target tak chamakti line + ⬇️ marker)
@@ -866,9 +904,9 @@ local function nextGoalText()
 	if era > Config.LastPlayableEra then
 		return "🎉 Era 1 complete! The City opens in the next update."
 	end
-	for _, gear in Config.Cameras do
+	for _, gear in Config.Gear do
 		if not player:GetAttribute("Owns_" .. gear.Id) then
-			return ("Save $%s for a %s %s (%.1fx views)"):format(fmt(gear.Price), gear.Emoji, gear.Name, gear.Multiplier)
+			return ("Save $%s for a %s %s (%s)"):format(fmt(gear.Price), gear.Emoji, gear.Name, Config.GearBonusText(gear))
 		end
 	end
 	return ("Reach %s subscribers to finish Era %d!"):format(fmt(Config.Eras[era].Goal), era)
@@ -877,6 +915,12 @@ end
 local function updateTask()
 	local step = player:GetAttribute("TutorialStep") or 1
 	local stepInfo = TUTORIAL[step]
+	if step == 4 then
+		shopPulse:Play()
+	else
+		shopPulse:Cancel()
+		shopButtonStroke.Transparency = 1
+	end
 	if stepInfo then
 		taskHeader.Text = ("📌 TASK %d / %d"):format(step, #TUTORIAL)
 		taskText.Text = stepInfo.Text
@@ -927,7 +971,90 @@ local function updateHud()
 	end
 end
 
-player.AttributeChanged:Connect(updateHud)
+---------------------------------------------------------------------
+-- Room mein player ka apna gear (sirf isi player ko dikhta hai)
+---------------------------------------------------------------------
+
+local CAMERA_MODELS = {
+	Phone = { Size = Vector3.new(0.8, 1.4, 0.2), Color = Color3.fromRGB(10, 10, 10) },
+	Webcam = { Size = Vector3.new(1.2, 0.8, 0.8), Color = Color3.fromRGB(60, 60, 70) },
+	VlogCam = { Size = Vector3.new(1.6, 1.1, 1), Color = Color3.fromRGB(20, 20, 20) },
+}
+
+local gearFolder
+local function localPart(props)
+	props.Anchored = true
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	props.Material = props.Material or Enum.Material.SmoothPlastic
+	props.Parent = gearFolder
+	return create("Part", props)
+end
+
+local function rebuildGear()
+	if gearFolder then
+		gearFolder:Destroy()
+	end
+	local map = workspace:FindFirstChild("Bedroom")
+	local box = map and map:FindFirstChild("CameraStation")
+	if not box then
+		return
+	end
+	gearFolder = create("Folder", { Name = "MyGear", Parent = workspace })
+
+	local base = box.Position
+	local hasTripod = player:GetAttribute("Owns_Tripod")
+	local model = CAMERA_MODELS[player:GetAttribute("Camera")] or CAMERA_MODELS.Phone
+	local deviceY
+
+	if hasTripod then
+		-- Tripod mil gaya: box chhupao, tripod lagao
+		box.Transparency = 1
+		local floorY = base.Y - box.Size.Y / 2
+		localPart({ Size = Vector3.new(2, 0.3, 2), Position = Vector3.new(base.X, floorY + 0.15, base.Z), Color = Color3.fromRGB(30, 30, 30) })
+		localPart({ Size = Vector3.new(0.3, 4.5, 0.3), Position = Vector3.new(base.X, floorY + 2.55, base.Z), Color = Color3.fromRGB(30, 30, 30) })
+		deviceY = floorY + 4.8 + model.Size.Y / 2
+	else
+		box.Transparency = 0
+		deviceY = base.Y + box.Size.Y / 2 + model.Size.Y / 2
+	end
+
+	local device = localPart({ Size = model.Size, Position = Vector3.new(base.X, deviceY, base.Z), Color = model.Color })
+	if player:GetAttribute("Camera") ~= "Phone" then
+		-- lens
+		localPart({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.3, model.Size.Y * 0.6, model.Size.Y * 0.6),
+			CFrame = CFrame.new(device.Position + Vector3.new(0, 0, model.Size.Z / 2 + 0.15)) * CFrame.Angles(0, math.rad(90), 0),
+			Material = Enum.Material.Glass,
+			Color = Color3.fromRGB(40, 90, 160),
+		})
+	end
+
+	if player:GetAttribute("Owns_RingLight") then
+		local ring = localPart({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, 3, 3),
+			CFrame = CFrame.new(device.Position + Vector3.new(0, 0, -0.5)) * CFrame.Angles(0, math.rad(90), 0),
+			Material = Enum.Material.Neon,
+			Color = Color3.fromRGB(255, 255, 255),
+		})
+		create("PointLight", { Brightness = 1, Range = 12, Parent = ring })
+	end
+end
+
+task.spawn(function()
+	workspace:WaitForChild("Bedroom"):WaitForChild("CameraStation")
+	rebuildGear()
+end)
+
+player.AttributeChanged:Connect(function(name)
+	if name == "Camera" or name:sub(1, 5) == "Owns_" then
+		rebuildGear()
+	end
+	updateHud()
+end)
 R.Notify.OnClientEvent:Connect(toast)
 
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)

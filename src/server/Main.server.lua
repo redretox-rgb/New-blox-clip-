@@ -28,7 +28,7 @@ local remotes = {
 	OpenEditor = remote("RemoteEvent", "OpenEditor"),
 	UploadVideo = remote("RemoteFunction", "UploadVideo"),
 	VideoProgress = remote("RemoteEvent", "VideoProgress"),
-	OpenShop = remote("RemoteEvent", "OpenShop"),
+	ShopOpened = remote("RemoteEvent", "ShopOpened"),
 	BuyGear = remote("RemoteFunction", "BuyGear"),
 	EquipGear = remote("RemoteFunction", "EquipGear"),
 }
