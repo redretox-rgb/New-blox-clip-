@@ -282,7 +282,7 @@ local function statRow(order, field, emoji)
 		Parent = row,
 	})
 	local value = outlined(label({
-		Font = THEME.TitleFont,
+		Font = Enum.Font.LuckiestGuy,
 		TextColor3 = STAT_COLORS[field],
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Size = UDim2.new(1, -62, 1, -6),
@@ -408,6 +408,7 @@ end)
 ---------------------------------------------------------------------
 
 local openModal
+local blur = create("BlurEffect", { Name = "GameUIBlur", Size = 0, Parent = game:GetService("Lighting") })
 local function newModal(width, height, props)
 	props = props or {}
 	props.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -425,6 +426,7 @@ local function showModal(frame)
 	end
 	openModal = frame
 	frame.Visible = true
+	tween(blur, 0.25, { Size = 14 })
 	local scale = frame:FindFirstChildOfClass("UIScale")
 	scale.Scale = currentScale * 0.85
 	tween(scale, 0.2, { Scale = currentScale })
@@ -434,6 +436,7 @@ local function hideModal(frame)
 	frame.Visible = false
 	if openModal == frame then
 		openModal = nil
+		tween(blur, 0.25, { Size = 0 })
 	end
 end
 
@@ -1273,14 +1276,15 @@ end)
 
 local MarketplaceService = game:GetService("MarketplaceService")
 
-local BUY_GREEN = Color3.fromRGB(70, 210, 70)
+local BUY_GREEN = Color3.fromRGB(80, 225, 60)
+local ROBUX_PINK = Color3.fromRGB(230, 70, 230)
 local CANT_AFFORD = Color3.fromRGB(230, 90, 90)
 local CARD_DISABLED = Color3.fromRGB(140, 140, 150)
 local OUTLINE = Color3.fromRGB(20, 20, 30)
 local GOLD = Color3.fromRGB(255, 205, 40)
 
-local CARD_WIDTH = 190
-local CARD_HEIGHT = 318
+local CARD_WIDTH = 214
+local CARD_HEIGHT = 360
 local CARD_GAP = 14
 
 local function strokeBorder(target, thickness)
@@ -1305,42 +1309,104 @@ local function tierGradient(tier)
 	return ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.3), base:Lerp(Color3.new(0, 0, 0), 0.3))
 end
 
-local shopModal = newModal(760, 540, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
-shopModal:FindFirstChildOfClass("UIStroke").Color = OUTLINE
-shopModal:FindFirstChildOfClass("UIStroke").Thickness = 4
-closeButton(shopModal)
+local DISPLAY_FONT = Enum.Font.LuckiestGuy
 
-local function bigTitle(parent, text, color1, color2)
-	local title = outlined(label({
-		Text = text,
-		Font = THEME.TitleFont,
-		TextColor3 = Color3.fromRGB(255, 255, 255),
-		Size = UDim2.fromOffset(480, 70),
-		Position = UDim2.new(0.5, -240, 0, -44),
-		MaxTextSize = 56,
-		ZIndex = 8,
-		Parent = parent,
+-- Cartoon store jaisa popup: upar gradient header (chalti stripes), bada title, laal X
+local function fancyModal(width, height, emoji, titleText, color1, color2)
+	local modal = newModal(width, height, { BackgroundColor3 = Color3.fromRGB(32, 30, 44), Radius = 16 })
+	local outer = modal:FindFirstChildOfClass("UIStroke")
+	outer.Color = OUTLINE
+	outer.Thickness = 5
+
+	local header = create("Frame", {
+		Size = UDim2.new(1, -12, 0, 76),
+		Position = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		ClipsDescendants = true,
+		Parent = modal,
+	}, {
+		corner(12),
+		create("UIGradient", { Color = ColorSequence.new(color1, color2), Rotation = 90 }),
+	})
+	strokeBorder(header, 3)
+	-- Diagonal stripes jo dheere-dheere chalti hain
+	local stripes = create("Frame", { Size = UDim2.new(2, 0, 1, 0), BackgroundTransparency = 1, Parent = header })
+	for i = 0, 15 do
+		create("Frame", {
+			Size = UDim2.fromOffset(34, 220),
+			Position = UDim2.new(0, i * 110, 0.5, -110),
+			Rotation = 30,
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.86,
+			BorderSizePixel = 0,
+			Parent = stripes,
+		})
+	end
+	TweenService:Create(stripes, TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Position = UDim2.fromOffset(-110, 0) }):Play()
+	-- Header ke neeche halka andhera (depth)
+	create("Frame", {
+		Size = UDim2.new(1, 0, 0.45, 0),
+		Position = UDim2.fromScale(0, 0.55),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+		Parent = header,
+	})
+
+	label({ Text = emoji, Rotation = -8, Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(12, 6), MaxTextSize = 52, ZIndex = 3, Parent = header })
+	outlined(label({
+		Text = titleText,
+		Font = DISPLAY_FONT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.55, 0, 0, 54),
+		Position = UDim2.fromOffset(82, 12),
+		MaxTextSize = 46,
+		ZIndex = 3,
+		Parent = header,
 	}), 4)
-	create("UIGradient", { Color = ColorSequence.new(color1, color2), Rotation = 90, Parent = title })
-	return title
+
+	local close = button({
+		Text = "X",
+		Font = DISPLAY_FONT,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(58, 58),
+		Position = UDim2.new(1, -9, 0.5, 0),
+		Color = Color3.fromRGB(240, 40, 40),
+		MaxTextSize = 40,
+		Radius = 10,
+		ZIndex = 4,
+		Parent = header,
+	}, function()
+		hideModal(modal)
+	end)
+	close.TextStrokeTransparency = 0
+	create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190)), Rotation = 90, Parent = close })
+	strokeBorder(close, 3)
+	return modal, header
 end
-bigTitle(shopModal, "🛒 Creator Shop!", Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 150, 20))
+
+-- Purane code ke liye (ab use nahi hota)
+local function bigTitle() end
+
+local shopModal, shopHeader = fancyModal(860, 580, "🛒", "Creator Shop", Color3.fromRGB(240, 110, 255), Color3.fromRGB(150, 30, 210))
 
 -- Upar-left: aapka paisa
 local shopMoney = outlined(label({
-	Font = THEME.TitleFont,
-	TextColor3 = Color3.fromRGB(120, 235, 70),
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Size = UDim2.fromOffset(150, 34),
-	Position = UDim2.fromOffset(18, 46),
-	MaxTextSize = 28,
+	Font = DISPLAY_FONT,
+	TextColor3 = Color3.fromRGB(120, 245, 70),
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Size = UDim2.fromOffset(200, 40),
+	Position = UDim2.new(1, -230, 1, -42),
+	MaxTextSize = 30,
 	Parent = shopModal,
 }), 3)
 
 local shopStatus = outlined(label({
 	Font = THEME.TitleFont,
-	Size = UDim2.new(1, -40, 0, 26),
-	Position = UDim2.new(0, 20, 1, -34),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Size = UDim2.new(1, -260, 0, 28),
+	Position = UDim2.new(0, 20, 1, -38),
 	MaxTextSize = 20,
 	Parent = shopModal,
 }), 2)
@@ -1451,9 +1517,9 @@ local function slider(parent, top, height, gap, sidePad)
 	}
 end
 
-local categorySlider = slider(shopModal, 90, 50, 8, 24)
-local gearSlider = slider(shopModal, 148, CARD_HEIGHT + 14, CARD_GAP, 24)
-local exclusiveSlider = slider(shopModal, 100, CARD_HEIGHT + 14, CARD_GAP, 24)
+local categorySlider = slider(shopModal, 90, 48, 8, 24)
+local gearSlider = slider(shopModal, 144, CARD_HEIGHT + 14, CARD_GAP, 24)
+local exclusiveSlider = slider(shopModal, 96, CARD_HEIGHT + 14, CARD_GAP, 24)
 
 -- Tabs
 local tabs = {}
@@ -1465,16 +1531,19 @@ local function selectTab(name)
 	exclusiveSlider.SetVisible(name == "Exclusive")
 	for tabName, tab in tabs do
 		local active = tabName == name
-		tab.BackgroundColor3 = active and (tabName == "Gear" and BUY_GREEN or Color3.fromRGB(80, 150, 255)) or Color3.fromRGB(200, 200, 210)
+		tab.BackgroundColor3 = active and (tabName == "Gear" and BUY_GREEN or ROBUX_PINK) or Color3.fromRGB(110, 105, 130)
 	end
 end
 local function tabButton(name, text, x)
 	local tab = button({
 		Text = text,
-		Size = UDim2.fromOffset(180, 40),
-		Position = UDim2.new(0.5, x, 0, 42),
+		Font = DISPLAY_FONT,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(150, 44),
+		Position = UDim2.new(1, x, 0.5, 0),
 		MaxTextSize = 22,
-		Parent = shopModal,
+		ZIndex = 4,
+		Parent = shopHeader,
 	}, function()
 		selectTab(name)
 	end)
@@ -1482,10 +1551,11 @@ local function tabButton(name, text, x)
 	tab.TextStrokeTransparency = 0
 	tabs[name] = tab
 end
-tabButton("Gear", "💵 GEAR", -186)
-tabButton("Exclusive", "💎 EXCLUSIVE", 6)
+tabButton("Gear", "💵 GEAR", -236)
+tabButton("Exclusive", "💎 ROBUX", -78)
 
--- Ek lamba (vertical) product card
+-- Ek lamba (vertical) product card — trading-card style
+--   naam + rarity (upar), glow ke saath bada icon/image (beech), stat bar, bada button
 local function productCard(parent, order, opts, onClick)
 	local holder = create("Frame", {
 		LayoutOrder = order,
@@ -1497,134 +1567,186 @@ local function productCard(parent, order, opts, onClick)
 	local cardFrame = create("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		ClipsDescendants = true,
 		Parent = holder,
 	}, {
-		corner(20),
-		create("UIGradient", { Color = opts.Gradient or ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = opts.Gradient and 45 or 90 }),
+		corner(14),
+		create("UIGradient", { Color = opts.Gradient or ColorSequence.new(opts.Colors[1], opts.Colors[2]), Rotation = opts.Gradient and 60 or 90 }),
 	})
-	local cardStroke = strokeBorder(cardFrame, 3)
+	local cardStroke = strokeBorder(cardFrame, 4)
 
-	-- Top pill (level / ribbon)
-	if opts.TopText then
-		local pill = create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Size = UDim2.fromOffset(CARD_WIDTH - 36, 24),
-			Position = UDim2.new(0.5, 0, 0, 10),
-			BackgroundColor3 = OUTLINE,
-			BackgroundTransparency = 0.25,
-			Parent = cardFrame,
-		}, { corner(12) })
-		outlined(label({
-			Text = opts.TopText,
-			Font = THEME.TitleFont,
-			TextColor3 = opts.TopColor or Color3.fromRGB(255, 255, 255),
-			Size = UDim2.new(1, -10, 1, -4),
-			Position = UDim2.fromOffset(5, 2),
-			MaxTextSize = 14,
-			Parent = pill,
-		}), 1)
-	end
-
-	-- Bada icon (halka sa upar-neeche hilta hai)
-	local icon = label({
-		Text = opts.Emoji,
-		Rotation = -6,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(110, 100),
-		Position = UDim2.new(0.5, 0, 0, 40),
-		MaxTextSize = 82,
+	-- Andar ki chamakdar patli border
+	local inner = create("Frame", {
+		Size = UDim2.new(1, -10, 1, -10),
+		Position = UDim2.fromOffset(5, 5),
+		BackgroundTransparency = 1,
 		Parent = cardFrame,
+	}, { corner(10) })
+	create("UIStroke", { Color = Color3.fromRGB(255, 255, 255), Thickness = 2, Transparency = 0.45, Parent = inner })
+
+	-- Neeche ki taraf andhera (depth)
+	create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BorderSizePixel = 0,
+		Parent = cardFrame,
+	}, {
+		create("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.55, 0.85),
+				NumberSequenceKeypoint.new(1, 0.45),
+			}),
+			Rotation = 90,
+		}),
 	})
+
+	-- Naam
+	outlined(label({
+		Text = opts.Title,
+		Font = DISPLAY_FONT,
+		Size = UDim2.new(1, -16, 0, 40),
+		Position = UDim2.fromOffset(8, 12),
+		MaxTextSize = 28,
+		ZIndex = 3,
+		Parent = cardFrame,
+	}), 3)
+	-- Rarity (rangeen gradient text)
+	local rarity = outlined(label({
+		Text = opts.TopText or "",
+		Font = DISPLAY_FONT,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Size = UDim2.new(1, -16, 0, 24),
+		Position = UDim2.fromOffset(8, 50),
+		MaxTextSize = 20,
+		ZIndex = 3,
+		Parent = cardFrame,
+	}), 2.5)
+	create("UIGradient", { Color = opts.RarityGradient or ColorSequence.new(opts.TopColor or GOLD, Color3.fromRGB(255, 255, 255)), Rotation = 0, Parent = rarity })
+
+	-- Glow + icon / image
+	for i, size in { 190, 140 } do
+		create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			Position = UDim2.new(0.5, 0, 0, 170),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = i == 1 and 0.88 or 0.8,
+			Parent = cardFrame,
+		}, { corner(size) })
+	end
+	local art
+	if opts.Image then
+		art = create("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(170, 170),
+			Position = UDim2.new(0.5, 0, 0, 168),
+			BackgroundTransparency = 1,
+			Image = opts.Image,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 2,
+			Parent = cardFrame,
+		})
+	else
+		art = label({
+			Text = opts.Emoji,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = -8,
+			Size = UDim2.fromOffset(150, 130),
+			Position = UDim2.new(0.5, 0, 0, 168),
+			MaxTextSize = 110,
+			ZIndex = 2,
+			Parent = cardFrame,
+		})
+	end
 	TweenService:Create(
-		icon,
-		TweenInfo.new(1.2 + (order % 3) * 0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ Rotation = 6, Position = UDim2.new(0.5, 0, 0, 34) }
+		art,
+		TweenInfo.new(1.3 + (order % 3) * 0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Rotation = 6, Position = UDim2.new(0.5, 0, 0, 160) }
 	):Play()
 	if opts.Badge then
 		outlined(label({
 			Text = opts.Badge,
-			Font = THEME.TitleFont,
+			Font = DISPLAY_FONT,
 			Rotation = -12,
-			Size = UDim2.fromOffset(56, 40),
-			Position = UDim2.new(0.5, 22, 0, 104),
-			MaxTextSize = 34,
+			Size = UDim2.fromOffset(64, 46),
+			Position = UDim2.new(0.5, 30, 0, 196),
+			MaxTextSize = 40,
+			ZIndex = 3,
 			Parent = cardFrame,
 		}), 3)
 	end
 
-	outlined(label({
-		Text = opts.Title,
-		Font = THEME.TitleFont,
-		Size = UDim2.new(1, -16, 0, 46),
-		Position = UDim2.fromOffset(8, 146),
-		MaxTextSize = 22,
-		Parent = cardFrame,
-	}), 2.5)
+	-- Chhota description (exclusive cards / viral boost count)
 	local description = outlined(label({
-		Text = opts.Description,
+		Text = opts.Description or "",
 		Font = THEME.TitleFont,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		Size = UDim2.new(1, -16, 0, 36),
-		Position = UDim2.fromOffset(8, 194),
+		Size = UDim2.new(1, -20, 0, 18),
+		Position = UDim2.fromOffset(10, 238),
 		MaxTextSize = 14,
+		ZIndex = 3,
+		Visible = opts.ShowDescription == true,
 		Parent = cardFrame,
 	}), 1.5)
 
-	-- Bonus chip
-	if opts.Bonus then
-		local chip = create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Size = UDim2.fromOffset(CARD_WIDTH - 40, 26),
-			Position = UDim2.new(0.5, 0, 0, 234),
-			BackgroundColor3 = OUTLINE,
-			BackgroundTransparency = 0.35,
-			Parent = cardFrame,
-		}, { corner(13) })
-		outlined(label({
-			Text = opts.Bonus,
-			Font = THEME.TitleFont,
-			TextColor3 = GOLD,
-			Size = UDim2.new(1, -10, 1, -4),
-			Position = UDim2.fromOffset(5, 2),
-			MaxTextSize = 16,
-			Parent = chip,
-		}), 1)
-	end
+	-- Stat bar:  x1.25 Views
+	local statBar = create("Frame", {
+		Size = UDim2.new(1, -20, 0, 44),
+		Position = UDim2.fromOffset(10, 258),
+		BackgroundColor3 = Color3.fromRGB(20, 20, 30),
+		BackgroundTransparency = 0.25,
+		ZIndex = 3,
+		Parent = cardFrame,
+	}, { corner(10) })
+	strokeBorder(statBar, 2.5)
+	outlined(label({
+		Text = opts.StatText or "",
+		RichText = true,
+		Font = DISPLAY_FONT,
+		Size = UDim2.new(1, -12, 1, -8),
+		Position = UDim2.fromOffset(6, 4),
+		MaxTextSize = 26,
+		ZIndex = 4,
+		Parent = statBar,
+	}), 2.5)
 
 	-- Locked overlay
 	local overlay = create("Frame", {
-		Size = UDim2.new(1, 0, 0, 262),
+		Size = UDim2.new(1, 0, 0, 304),
 		BackgroundColor3 = Color3.fromRGB(10, 10, 15),
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.4,
 		Visible = false,
-		ZIndex = 3,
+		ZIndex = 6,
 		Parent = cardFrame,
-	}, { corner(20) })
+	}, { corner(14) })
 	local overlayText = outlined(label({
-		Font = THEME.TitleFont,
-		Size = UDim2.new(1, -20, 0, 90),
-		Position = UDim2.fromOffset(10, 80),
-		MaxTextSize = 20,
-		ZIndex = 4,
+		Font = DISPLAY_FONT,
+		Size = UDim2.new(1, -20, 0, 100),
+		Position = UDim2.fromOffset(10, 110),
+		MaxTextSize = 22,
+		ZIndex = 7,
 		Parent = overlay,
-	}), 2)
+	}), 2.5)
 
+	-- Bada button
 	local action = button({
 		Text = "",
+		Font = DISPLAY_FONT,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.new(1, -20, 0, 46),
-		Position = UDim2.new(0.5, 0, 1, -10),
+		Position = UDim2.new(0.5, 0, 1, -8),
 		Color = BUY_GREEN,
-		MaxTextSize = 24,
-		Radius = 12,
-		ZIndex = 5,
+		MaxTextSize = 28,
+		Radius = 10,
+		ZIndex = 8,
 		Parent = cardFrame,
 	}, onClick)
 	action.TextStrokeTransparency = 0
-	strokeBorder(action)
+	create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(185, 185, 185)), Rotation = 90, Parent = action })
+	strokeBorder(action, 3)
 
 	holder.MouseEnter:Connect(function()
-		tween(cardScale, 0.12, { Scale = 1.03 })
+		tween(cardScale, 0.12, { Scale = 1.04 })
 	end)
 	holder.MouseLeave:Connect(function()
 		tween(cardScale, 0.12, { Scale = 1 })
@@ -1685,15 +1807,15 @@ local function refreshGearCards()
 		end
 
 		if equipped then
-			setButton(card, "✅ EQUIPPED", CARD_DISABLED, true)
+			setButton(card, "Equipped", Color3.fromRGB(255, 200, 40), true)
 		elseif owned then
-			setButton(card, "EQUIP", Color3.fromRGB(80, 150, 255), false)
+			setButton(card, "Equip", BUY_GREEN, false)
 		elseif not unlocked then
-			setButton(card, "🔒 $" .. fmt(item.Price), Color3.fromRGB(110, 110, 120), false)
+			setButton(card, "🔒 $" .. fmt(item.Price), Color3.fromRGB(120, 120, 130), false)
 		elseif money >= item.Price then
-			setButton(card, "BUY $" .. fmt(item.Price), BUY_GREEN, false)
+			setButton(card, "$" .. fmt(item.Price), BUY_GREEN, false)
 		else
-			setButton(card, "Need $" .. fmt(item.Price - money), CANT_AFFORD, false)
+			setButton(card, "$" .. fmt(item.Price), Color3.fromRGB(175, 175, 185), false)
 		end
 	end
 end
@@ -1702,9 +1824,9 @@ local function showCategory(categoryId, autoScroll)
 	currentCategory = categoryId
 	for id, chip in categoryChips do
 		local active = id == categoryId
-		chip.BackgroundColor3 = active and Color3.fromRGB(255, 200, 40) or Color3.fromRGB(235, 235, 242)
-		chip.TextColor3 = active and Color3.fromRGB(255, 255, 255) or THEME.DarkText
-		chip.TextStrokeTransparency = active and 0 or 1
+		chip.BackgroundColor3 = active and Color3.fromRGB(255, 200, 40) or Color3.fromRGB(70, 66, 92)
+		chip.TextColor3 = Color3.fromRGB(255, 255, 255)
+		chip.TextStrokeTransparency = 0
 	end
 	for _, child in gearSlider.Frame:GetChildren() do
 		if child:IsA("Frame") then
@@ -1718,11 +1840,12 @@ local function showCategory(categoryId, autoScroll)
 		local tier = Config.Tiers[item.Tier]
 		gearCards[itemId] = productCard(gearSlider.Frame, item.Tier, {
 			Emoji = (tier.Brainrot and "🧠" or "") .. item.Emoji,
-			TopText = ("LV %d · %s"):format(item.Tier, tier.Name),
-			TopColor = tier.Rainbow and GOLD or tier.Color:Lerp(Color3.new(1, 1, 1), 0.4),
+			Image = Config.GearImages and Config.GearImages[itemId],
+			TopText = tier.Name,
+			RarityGradient = tier.Rainbow and RAINBOW or ColorSequence.new(tier.Color:Lerp(Color3.new(1, 1, 1), 0.55), tier.Color:Lerp(Color3.new(1, 1, 1), 0.15)),
 			Title = item.Name,
-			Description = item.Description,
-			Bonus = item.Tier == 1 and "⭐ STARTER" or ("📈 x%s VIEWS"):format(tostring(item.Multiplier)),
+			StatText = item.Tier == 1 and '<font color="#FFE14D">Starter</font> Gear'
+				or ('<font color="#6CFF3A">x%s</font> Views'):format(tostring(item.Multiplier)),
 			Gradient = tierGradient(item.Tier),
 		}, function()
 			gearAction(item)
@@ -1742,11 +1865,11 @@ for index, category in Config.GearCategories do
 	local chip = button({
 		LayoutOrder = index,
 		Text = category.Emoji .. " " .. category.Name,
-		Size = UDim2.fromOffset(122, 40),
-		Color = Color3.fromRGB(235, 235, 242),
-		TextColor3 = THEME.DarkText,
+		Font = DISPLAY_FONT,
+		Size = UDim2.fromOffset(128, 40),
+		Color = Color3.fromRGB(70, 66, 92),
 		MaxTextSize = 18,
-		Radius = 20,
+		Radius = 10,
 		Parent = categorySlider.Frame,
 	}, function()
 		showCategory(category.Id)
@@ -1788,7 +1911,8 @@ do
 			TopColor = GOLD,
 			Title = pass.Name,
 			Description = pass.Description,
-			Bonus = "♾️ PERMANENT",
+			ShowDescription = true,
+			StatText = pass.Key == "VIP" and '<font color="#6CFF3A">+50%</font> Subs' or ('<font color="#6CFF3A">x2</font> %s'):format(pass.Key == "DoubleViews" and "Views" or "Money"),
 			Colors = pass.Colors,
 		}, function()
 			if not player:GetAttribute("Pass_" .. pass.Key) then
@@ -1806,7 +1930,8 @@ do
 				TopColor = GOLD,
 				Title = product.Name,
 				Description = product.Description,
-				Bonus = "🔁 REPEATABLE",
+				ShowDescription = true,
+				StatText = product.Key == "ViralBoost" and '<font color="#6CFF3A">x5</font> Views' or ('<font color="#6CFF3A">+$%s</font>'):format(fmt(product.Amount or 0)),
 				Colors = product.Colors,
 			}, function()
 				promptRobux(product, false)
@@ -1827,11 +1952,11 @@ local function refreshShop()
 		if owned then
 			setButton(card, "✅ OWNED", CARD_DISABLED, true)
 		else
-			setButton(card, "R$ " .. pass.Price, BUY_GREEN, false)
+			setButton(card, "R$ " .. pass.Price, ROBUX_PINK, false)
 		end
 	end
 	for _, entry in productCards do
-		setButton(entry.Card, "R$ " .. entry.Product.Price, BUY_GREEN, false)
+		setButton(entry.Card, "R$ " .. entry.Product.Price, ROBUX_PINK, false)
 		if entry.Product.Key == "ViralBoost" then
 			local boosts = player:GetAttribute("ViralBoosts") or 0
 			entry.Card.Description.Text = boosts > 0 and ("🚀 You have " .. boosts .. " ready!") or entry.Product.Description
@@ -1856,11 +1981,7 @@ end
 -- 📋 TASKS: Era progress, current task, milestones (CLAIM rewards)
 ---------------------------------------------------------------------
 
-local tasksModal = newModal(660, 540, { BackgroundColor3 = Color3.fromRGB(250, 250, 252), Radius = 22 })
-tasksModal:FindFirstChildOfClass("UIStroke").Color = OUTLINE
-tasksModal:FindFirstChildOfClass("UIStroke").Thickness = 4
-closeButton(tasksModal)
-bigTitle(tasksModal, "📋 Creator Tasks!", Color3.fromRGB(130, 220, 255), Color3.fromRGB(40, 120, 255))
+local tasksModal = fancyModal(720, 580, "📋", "Creator Tasks", Color3.fromRGB(110, 210, 255), Color3.fromRGB(30, 100, 220))
 
 local tasksStatus = outlined(label({
 	Font = THEME.TitleFont,
@@ -1869,7 +1990,7 @@ local tasksStatus = outlined(label({
 	MaxTextSize = 20,
 	Parent = tasksModal,
 }), 2)
-local tasksScroll = scrollArea(tasksModal, 44)
+local tasksScroll = scrollArea(tasksModal, 92)
 tasksScroll.Visible = true
 
 local function progressBar(parent, position, size)
@@ -2087,59 +2208,59 @@ local function openTasks()
 end
 
 ---------------------------------------------------------------------
--- Left side: SHOP + TASKS icon buttons (chaukor icon + neeche naam)
+-- Left side: lambe cartoon buttons (🛒 Shop, 📋 Tasks)
 ---------------------------------------------------------------------
 
 local sideButtons = autoScale(create("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 14, 0.45, 0),
-	Size = UDim2.fromOffset(84, 2 * 100 + 8),
+	Size = UDim2.fromOffset(190, 2 * 64 + 12),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, {
-	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	create("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 }))
 
 local function iconButton(order, emoji, caption, color1, color2, onClick)
-	local holder = create("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(84, 100), BackgroundTransparency = 1, Parent = sideButtons })
-	local glow = create("Frame", { Size = UDim2.fromOffset(84, 84), BackgroundTransparency = 1, Parent = holder }, { corner(22) })
+	local holder = create("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(190, 64), BackgroundTransparency = 1, Parent = sideButtons })
 	local glowStroke = create("UIStroke", {
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = THEME.Gold,
 		Thickness = 5,
 		Transparency = 1,
-		Parent = glow,
+		Parent = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder }, { corner(12) }),
 	})
 	local btn = button({
-		Text = emoji,
-		Size = UDim2.fromOffset(76, 76),
+		Text = "",
+		Size = UDim2.new(1, -8, 1, -8),
 		Position = UDim2.fromOffset(4, 4),
 		Color = Color3.fromRGB(255, 255, 255),
-		MaxTextSize = 50,
-		Radius = 20,
+		Radius = 10,
 		Parent = holder,
 	}, onClick)
 	create("UIGradient", { Color = ColorSequence.new(color1, color2), Rotation = 90, Parent = btn })
-	strokeBorder(btn)
+	strokeBorder(btn, 3.5)
+	label({ Text = emoji, Rotation = -8, Size = UDim2.fromOffset(50, 50), Position = UDim2.fromOffset(6, 3), MaxTextSize = 40, Parent = btn })
 	outlined(label({
 		Text = caption,
-		Font = THEME.TitleFont,
-		Size = UDim2.fromOffset(84, 22),
-		Position = UDim2.fromOffset(0, 79),
-		MaxTextSize = 20,
-		Parent = holder,
-	}), 2.5)
+		Font = DISPLAY_FONT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -66, 1, -10),
+		Position = UDim2.fromOffset(60, 5),
+		MaxTextSize = 32,
+		Parent = btn,
+	}), 3)
 	-- Red badge (jaise notification)
 	local badge = create("Frame", {
-		Size = UDim2.fromOffset(28, 28),
-		Position = UDim2.fromOffset(62, -6),
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(1, -22, 0, -8),
 		BackgroundColor3 = Color3.fromRGB(240, 40, 50),
 		Visible = false,
 		ZIndex = 4,
 		Parent = holder,
-	}, { corner(14) })
-	strokeBorder(badge, 2)
-	local badgeText = label({ Font = THEME.TitleFont, Size = UDim2.fromScale(1, 1), MaxTextSize = 16, ZIndex = 5, Parent = badge })
+	}, { corner(15) })
+	strokeBorder(badge, 2.5)
+	local badgeText = outlined(label({ Font = DISPLAY_FONT, Size = UDim2.fromScale(1, 1), MaxTextSize = 18, ZIndex = 5, Parent = badge }), 1.5)
 	local pulse = TweenService:Create(
 		glowStroke,
 		TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
@@ -2159,8 +2280,8 @@ local function iconButton(order, emoji, caption, color1, color2, onClick)
 	}
 end
 
-local shopIcon = iconButton(1, "🛒", "SHOP", Color3.fromRGB(255, 90, 90), Color3.fromRGB(200, 20, 40), openShop)
-local tasksIcon = iconButton(2, "📋", "TASKS", Color3.fromRGB(110, 200, 255), Color3.fromRGB(30, 110, 230), openTasks)
+local shopIcon = iconButton(1, "🛒", "Shop", Color3.fromRGB(120, 245, 80), Color3.fromRGB(40, 170, 40), openShop)
+local tasksIcon = iconButton(2, "📋", "Tasks", Color3.fromRGB(110, 210, 255), Color3.fromRGB(30, 110, 230), openTasks)
 
 ---------------------------------------------------------------------
 -- Tutorial marker: chhota gol transparent marker + patli halki line + distance

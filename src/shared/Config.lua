@@ -107,6 +107,13 @@ for _, category in Config.GearCategories do
 	end
 end
 
+-- 🎨 Shop cards ki custom images (optional)
+-- Image Creator Hub pe upload karo (Creations → Development Items → Images),
+-- uska ID yahan daalo. Jis item ki image nahi hai, uska emoji dikhega.
+-- Example:  ["Camera_2"] = "rbxassetid://1234567890",
+Config.GearImages = {
+}
+
 function Config.GetGear(id)
 	return Config.GearById[id]
 end

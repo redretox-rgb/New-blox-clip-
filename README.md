@@ -42,6 +42,13 @@ Shop ke **EXCLUSIVE** tab ke items (Double Views, Double Money, VIP Creator, Vir
 
 Jab tak `Id = 0` hai, button dabane pe "Not set up yet" aayega.
 
+## 🎨 Shop cards mein apni images lagana
+Shop ke cards abhi emoji dikhate hain. Pro look ke liye har item ki image banao (AI image tool, ya kisi artist se),
+**PNG transparent background** ke saath, phir:
+1. Creator Hub → **Creations → Development Items → Images** → Upload
+2. Image ka **Asset ID** copy karo
+3. `src/shared/Config.lua` mein `Config.GearImages` mein daalo: `["Camera_2"] = "rbxassetid://123..."`
+
 ## ⚙️ Game balance
 Saare numbers (views, prices, eras, video titles) `src/shared/Config.lua` mein hain. Game easy/hard karna ho to wahi badlo.
 
