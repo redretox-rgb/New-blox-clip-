@@ -148,11 +148,28 @@ local function publish(player, field)
 end
 
 -- Purane version ka gear naye system mein badlo, aur level 1 items sabko do
-local OLD_GEAR = { Phone = "Camera_1", Webcam = "Camera_2", VlogCam = "Camera_3", Tripod = "Stand_3", RingLight = "Lights_3" }
+local OLD_GEAR = { Phone = "Camera_1_1", Webcam = "Camera_2_1", VlogCam = "Camera_3_1", Tripod = "Stand_3_1", RingLight = "Lights_3_1" }
+
+-- "Camera_3" (1 item per level wala purana format) → "Camera_3_1"
+local function upgradeId(id)
+	if type(id) == "string" and id:match("^%a+_%d+$") then
+		return id .. "_1"
+	end
+	return id
+end
+
 local function fixGear(data)
 	data.OwnedGear = data.OwnedGear or {}
 	data.Equipped = data.Equipped or {}
 	data.Claimed = data.Claimed or {}
+	local owned = {}
+	for id, value in data.OwnedGear do
+		owned[upgradeId(id)] = value
+	end
+	data.OwnedGear = owned
+	for categoryId, id in data.Equipped do
+		data.Equipped[categoryId] = upgradeId(id)
+	end
 	for oldId, newId in OLD_GEAR do
 		if data.OwnedGear[oldId] then
 			data.OwnedGear[oldId] = nil

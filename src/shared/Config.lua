@@ -21,8 +21,8 @@ Config.LastPlayableEra = 1
 -- Gear Shop: har category mein 8 levels (NOOB se ULTRA BRAINROT tak)
 -- Har category ka ek item equip hota hai. Saare equipped items ke multipliers
 -- aapas mein multiply hote hain (zyada achha gear = zyada views).
--- Item ka Id = "<Category>_<Tier>", jaise "Camera_3".
--- Har player shuru mein har category ka level 1 (NOOB) item free mein rakhta hai.
+-- Har level mein 2 items. Item ka Id = "<Category>_<Tier>_<1|2>", jaise "Camera_3_2".
+-- Har player shuru mein har category ka pehla NOOB item free mein rakhta hai.
 ---------------------------------------------------------------------
 Config.Tiers = {
 	{ Name = "NOOB", Color = Color3.fromRGB(150, 140, 130), Material = Enum.Material.SmoothPlastic, PriceFactor = 0, Bonus = 0 },
@@ -47,70 +47,161 @@ local TIER_DESCRIPTIONS = {
 }
 
 -- Power = ye category views pe kitna asar daalti hai
+-- Items = har level ke 2 items { pehla, doosra }. Doosra thoda mehenga aur thoda zyada powerful.
 Config.GearCategories = {
 	{ Id = "Camera", Name = "Camera", Emoji = "📷", BasePrice = 150, Power = 2.5, Items = {
-		"Old Phone", "Webcam", "Vlog Camera", "DSLR", "Cinema Camera", "Cameriono Standinino", "Flashino Blindolini", "Il Cinematico Supremo",
+		{ "Old Phone", "Cracked Phone" },
+		{ "Webcam", "Action Cam" },
+		{ "Vlog Camera", "Compact Camera" },
+		{ "DSLR", "Mirrorless Camera" },
+		{ "Cinema Camera", "Film Camera" },
+		{ "Cameriono Standinino", "Fotocamerina Ballerina" },
+		{ "Flashino Blindolini", "Zoomzilla Lensosauro" },
+		{ "Il Cinematico Supremo", "Il Paparazzo Cosmico" },
 	} },
 	{ Id = "Mic", Name = "Mic", Emoji = "🎤", BasePrice = 120, Power = 1.2, Items = {
-		"Earphone Mic", "Clip-On Mic", "USB Mic", "Studio Mic", "Golden Mic", "Microfono Screamatello", "Bassolini Earthquakino", "Il Vocalissimo Supremo",
+		{ "Earphone Mic", "Headset Mic" },
+		{ "Clip-On Mic", "Shotgun Mic" },
+		{ "USB Mic", "Podcast Mic" },
+		{ "Studio Mic", "Condenser Mic" },
+		{ "Golden Mic", "Diamond Mic" },
+		{ "Microfono Screamatello", "Cantantino Urlatore" },
+		{ "Bassolini Earthquakino", "Eco Tonante Gigante" },
+		{ "Il Vocalissimo Supremo", "La Voce Galattica" },
 	} },
 	{ Id = "PC", Name = "PC", Emoji = "🖥️", BasePrice = 200, Power = 1, Items = {
-		"Potato PC", "Office PC", "Gaming PC", "RGB Beast", "Quantum PC", "Computeroni Lagolini", "Processorino Turbotto", "Il Cervellone Infinito",
+		{ "Potato PC", "Old Laptop" },
+		{ "Office PC", "School Laptop" },
+		{ "Gaming PC", "Gaming Laptop" },
+		{ "RGB Beast", "Water-Cooled Rig" },
+		{ "Quantum PC", "Server Rack" },
+		{ "Computeroni Lagolini", "Portatilino Fumante" },
+		{ "Processorino Turbotto", "Ventolino Tornado" },
+		{ "Il Cervellone Infinito", "La Macchina Pensante" },
 	} },
 	{ Id = "Monitor", Name = "Monitor", Emoji = "📺", BasePrice = 160, Power = 0.8, Items = {
-		"Tiny Monitor", "HD Monitor", "Curved Monitor", "4K Monitor", "Triple Monitor", "Pixelino Glowini", "Schermo Gigantino", "L'Occhio Cosmico",
+		{ "Tiny Monitor", "Old TV" },
+		{ "HD Monitor", "Second Screen" },
+		{ "Curved Monitor", "Ultrawide Monitor" },
+		{ "4K Monitor", "OLED Monitor" },
+		{ "Triple Monitor", "Video Wall" },
+		{ "Pixelino Glowini", "Schermino Occhiolino" },
+		{ "Schermo Gigantino", "Pannello Arcobaleno" },
+		{ "L'Occhio Cosmico", "Lo Specchio Infinito" },
 	} },
 	{ Id = "Lights", Name = "Lights", Emoji = "💡", BasePrice = 100, Power = 1, Items = {
-		"Desk Lamp", "LED Strip", "Ring Light", "Softbox Kit", "Studio Rig", "Lampadino Discotto", "Neonissimo Flashata", "Il Sole Tascabile",
+		{ "Desk Lamp", "Phone Flashlight" },
+		{ "LED Strip", "Fairy Lights" },
+		{ "Ring Light", "Panel Light" },
+		{ "Softbox Kit", "RGB Tube Lights" },
+		{ "Studio Rig", "Spotlight Tower" },
+		{ "Lampadino Discotto", "Lucciola Danzante" },
+		{ "Neonissimo Flashata", "Laserino Pazzerello" },
+		{ "Il Sole Tascabile", "La Luna Brillantina" },
 	} },
 	{ Id = "Stand", Name = "Stand", Emoji = "📐", BasePrice = 80, Power = 0.6, Items = {
-		"Stack of Books", "Mini Tripod", "Tripod", "Gimbal", "Camera Crane", "Tripodino Ballerino", "Gimballo Spinnerino", "La Gru Volante",
+		{ "Stack of Books", "Cardboard Box" },
+		{ "Mini Tripod", "Phone Clamp" },
+		{ "Tripod", "Selfie Stick" },
+		{ "Gimbal", "Steady Rig" },
+		{ "Camera Crane", "Slider Track" },
+		{ "Tripodino Ballerino", "Bastoncino Saltellante" },
+		{ "Gimballo Spinnerino", "Braccio Robottino" },
+		{ "La Gru Volante", "Il Drone Supremo" },
 	} },
 	{ Id = "Keyboard", Name = "Keyboard", Emoji = "⌨️", BasePrice = 50, Power = 0.3, Items = {
-		"Rubber Keyboard", "Basic Keyboard", "RGB Keyboard", "Mechanical Keyboard", "Custom Keyboard", "Keyboardo Spaghettino", "Tastierino Clackeroni", "La Tastiera Infinita",
+		{ "Rubber Keyboard", "Sticky Keyboard" },
+		{ "Basic Keyboard", "Laptop Keyboard" },
+		{ "RGB Keyboard", "Silent Keyboard" },
+		{ "Mechanical Keyboard", "Split Keyboard" },
+		{ "Custom Keyboard", "Gold Keyboard" },
+		{ "Keyboardo Spaghettino", "Tastino Pizzaiolo" },
+		{ "Tastierino Clackeroni", "Pianoforte Clicchino" },
+		{ "La Tastiera Infinita", "Il Tasto Cosmico" },
 	} },
 	{ Id = "Mouse", Name = "Mouse", Emoji = "🖱️", BasePrice = 40, Power = 0.3, Items = {
-		"Ball Mouse", "Basic Mouse", "Gaming Mouse", "Pro Mouse", "Wireless Legend", "Mousolino Squeakini", "Clickerino Turbotto", "Il Topo Supremo",
+		{ "Ball Mouse", "Trackpad" },
+		{ "Basic Mouse", "Travel Mouse" },
+		{ "Gaming Mouse", "Ergo Mouse" },
+		{ "Pro Mouse", "MMO Mouse" },
+		{ "Wireless Legend", "Golden Mouse" },
+		{ "Mousolino Squeakini", "Formaggino Cliccante" },
+		{ "Clickerino Turbotto", "Rotellina Razzo" },
+		{ "Il Topo Supremo", "Il Cursore Cosmico" },
 	} },
 	{ Id = "Desk", Name = "Desk", Emoji = "🗄️", BasePrice = 90, Power = 0.4, Items = {
-		"Folding Table", "Wooden Desk", "Gaming Desk", "Standing Desk", "Glass Desk", "Tavolino Bouncino", "Scrivania Galattica", "Il Tavolo Supremo",
+		{ "Folding Table", "Cardboard Desk" },
+		{ "Wooden Desk", "School Desk" },
+		{ "Gaming Desk", "Corner Desk" },
+		{ "Standing Desk", "L-Shaped Desk" },
+		{ "Glass Desk", "Marble Desk" },
+		{ "Tavolino Bouncino", "Scrivanina Ballerina" },
+		{ "Scrivania Galattica", "Tavolone Volante" },
+		{ "Il Tavolo Supremo", "La Scrivania Cosmica" },
 	} },
 	{ Id = "Chair", Name = "Chair", Emoji = "💺", BasePrice = 90, Power = 0.4, Items = {
-		"Plastic Stool", "Office Chair", "Gaming Chair", "Racing Chair", "Throne Chair", "Sediolina Spinnerina", "Poltrona Rocketta", "Il Trono Brainrotto",
+		{ "Plastic Stool", "Bean Bag" },
+		{ "Office Chair", "Kitchen Chair" },
+		{ "Gaming Chair", "Mesh Chair" },
+		{ "Racing Chair", "Massage Chair" },
+		{ "Throne Chair", "Floating Chair" },
+		{ "Sediolina Spinnerina", "Poltroncina Saltellina" },
+		{ "Poltrona Rocketta", "Divanetto Turbo" },
+		{ "Il Trono Brainrotto", "La Sedia Cosmica" },
 	} },
 	{ Id = "Bed", Name = "Bed", Emoji = "🛏️", BasePrice = 70, Power = 0.3, Items = {
-		"Floor Mattress", "Single Bed", "Double Bed", "Water Bed", "Royal Bed", "Lettino Bouncino", "Materasso Nuvolino", "Il Letto Cosmico",
+		{ "Floor Mattress", "Sleeping Bag" },
+		{ "Single Bed", "Bunk Bed" },
+		{ "Double Bed", "Futon" },
+		{ "Water Bed", "Canopy Bed" },
+		{ "Royal Bed", "Hammock Deluxe" },
+		{ "Lettino Bouncino", "Cuscinone Nuvoloso" },
+		{ "Materasso Nuvolino", "Lettone Galleggiante" },
+		{ "Il Letto Cosmico", "Il Sogno Infinito" },
 	} },
 }
 
 -- Saare items ki list banao
+-- Item ka Id = "<Category>_<Level>_<1 ya 2>", jaise "Camera_3_2"
 Config.Gear = {}
 Config.GearById = {}
 for _, category in Config.GearCategories do
 	category.ItemIds = {}
-	for tier, name in category.Items do
+	for tier, pair in category.Items do
 		local tierInfo = Config.Tiers[tier]
-		local multiplier = 1 + tierInfo.Bonus * category.Power
-		local item = {
-			Id = category.Id .. "_" .. tier,
-			Category = category.Id,
-			Tier = tier,
-			Name = name,
-			Emoji = category.Emoji,
-			Price = math.floor(category.BasePrice * tierInfo.PriceFactor),
-			Multiplier = math.floor(multiplier * 100 + 0.5) / 100,
-			Description = TIER_DESCRIPTIONS[tier],
-		}
-		table.insert(Config.Gear, item)
-		table.insert(category.ItemIds, item.Id)
-		Config.GearById[item.Id] = item
+		local nextInfo = Config.Tiers[tier + 1]
+		for variant, name in pair do
+			local bonus = tierInfo.Bonus
+			local price = category.BasePrice * tierInfo.PriceFactor
+			if variant == 2 then
+				-- Doosra item: agle level ki taraf 40% zyada bonus, 60% zyada price
+				local nextBonus = nextInfo and nextInfo.Bonus or tierInfo.Bonus * 1.2
+				bonus += (nextBonus - tierInfo.Bonus) * 0.4
+				price = tier == 1 and category.BasePrice * 0.5 or price * 1.6
+			end
+			local multiplier = 1 + bonus * category.Power
+			local item = {
+				Id = category.Id .. "_" .. tier .. "_" .. variant,
+				Category = category.Id,
+				Tier = tier,
+				Variant = variant,
+				Name = name,
+				Emoji = category.Emoji,
+				Price = math.floor(price),
+				Multiplier = math.floor(multiplier * 100 + 0.5) / 100,
+				Description = TIER_DESCRIPTIONS[tier],
+			}
+			table.insert(Config.Gear, item)
+			table.insert(category.ItemIds, item.Id)
+			Config.GearById[item.Id] = item
+		end
 	end
 end
 
 -- 🎨 Shop cards ki custom images (optional)
 -- Image Creator Hub pe upload karo (Creations → Development Items → Images),
 -- uska ID yahan daalo. Jis item ki image nahi hai, uska emoji dikhega.
--- Example:  ["Camera_2"] = "rbxassetid://1234567890",
+-- Example:  ["Camera_2_1"] = "rbxassetid://1234567890",
 Config.GearImages = {
 }
 
@@ -128,7 +219,17 @@ function Config.GetCategory(id)
 end
 
 function Config.DefaultGearId(categoryId)
-	return categoryId .. "_1"
+	return categoryId .. "_1_1"
+end
+
+-- Ye item kharid sakte hain? (Level 1 hamesha, warna pichhle level ka koi bhi item hona chahiye)
+-- owns = function(itemId) → true/false
+function Config.IsTierUnlocked(item, owns)
+	if item.Tier == 1 then
+		return true
+	end
+	local previous = item.Category .. "_" .. (item.Tier - 1)
+	return owns(previous .. "_1") or owns(previous .. "_2")
 end
 
 -- Shop mein dikhne wala bonus text

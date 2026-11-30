@@ -438,12 +438,12 @@ local function buyGear(player, gearId)
 	if data.OwnedGear[gearId] then
 		return false, "You already own this!"
 	end
-	-- Level order mein kharidna hai (pehle pichhla level)
-	if gear.Tier > 1 then
-		local previous = Config.GetGear(gear.Category .. "_" .. (gear.Tier - 1))
-		if previous and not data.OwnedGear[previous.Id] then
-			return false, ("🔒 Buy %s first!"):format(previous.Name)
-		end
+	-- Level order mein kharidna hai (pichhle level ka koi ek item chahiye)
+	local unlocked = Config.IsTierUnlocked(gear, function(id)
+		return data.OwnedGear[id] == true
+	end)
+	if not unlocked then
+		return false, ("🔒 Buy a LV %d %s first!"):format(gear.Tier - 1, gear.Category)
 	end
 	if data.Money < gear.Price then
 		return false, ("You need $%s more!"):format(fmt(gear.Price - data.Money))

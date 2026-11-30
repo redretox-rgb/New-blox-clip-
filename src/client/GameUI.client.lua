@@ -1796,14 +1796,15 @@ local function refreshGearCards()
 		local item = Config.GetGear(itemId)
 		local owned = player:GetAttribute("Owns_" .. itemId)
 		local equipped = player:GetAttribute("Equip_" .. item.Category) == itemId
-		local previous = item.Tier > 1 and Config.GetGear(item.Category .. "_" .. (item.Tier - 1))
-		local unlocked = not previous or player:GetAttribute("Owns_" .. previous.Id)
+		local unlocked = Config.IsTierUnlocked(item, function(id)
+			return player:GetAttribute("Owns_" .. id) == true
+		end)
 
 		card.Stroke.Color = equipped and GOLD or OUTLINE
 		card.Stroke.Thickness = equipped and 5 or 3
 		card.Overlay.Visible = not owned and not unlocked
-		if previous then
-			card.OverlayText.Text = "🔒\nBuy " .. previous.Name .. " first"
+		if item.Tier > 1 then
+			card.OverlayText.Text = ("🔒\nBuy any LV %d\n%s first"):format(item.Tier - 1, item.Category)
 		end
 
 		if equipped then
@@ -1838,7 +1839,7 @@ local function showCategory(categoryId, autoScroll)
 	for _, itemId in category.ItemIds do
 		local item = Config.GetGear(itemId)
 		local tier = Config.Tiers[item.Tier]
-		gearCards[itemId] = productCard(gearSlider.Frame, item.Tier, {
+		gearCards[itemId] = productCard(gearSlider.Frame, (item.Tier - 1) * 2 + item.Variant, {
 			Emoji = (tier.Brainrot and "🧠" or "") .. item.Emoji,
 			Image = Config.GearImages and Config.GearImages[itemId],
 			TopText = tier.Name,
@@ -1856,7 +1857,8 @@ local function showCategory(categoryId, autoScroll)
 	-- Equipped item ke baad wala card dikhao (agla upgrade)
 	if autoScroll ~= false then
 		local equipped = Config.GetGear(player:GetAttribute("Equip_" .. categoryId) or "")
-		local index = equipped and math.max(0, equipped.Tier - 1) or 0
+		-- equipped item ka index (har level mein 2 cards)
+		local index = equipped and math.max(0, (equipped.Tier - 1) * 2 + equipped.Variant - 1) or 0
 		gearSlider.ScrollTo(index * (CARD_WIDTH + CARD_GAP))
 	end
 end
@@ -2128,7 +2130,7 @@ local function currentTaskInfo()
 	local best
 	for _, category in Config.GearCategories do
 		local equipped = Config.GetGear(player:GetAttribute("Equip_" .. category.Id) or "")
-		local nextItem = equipped and Config.GetGear(category.Id .. "_" .. (equipped.Tier + 1))
+		local nextItem = equipped and Config.GetGear(category.Id .. "_" .. (equipped.Tier + 1) .. "_1")
 		if nextItem and not player:GetAttribute("Owns_" .. nextItem.Id) and (not best or nextItem.Price < best.Price) then
 			best = nextItem
 		end
